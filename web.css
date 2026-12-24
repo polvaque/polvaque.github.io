@@ -83,6 +83,8 @@ img{display:block;max-width:100%}h1,h2,h3{font-size:inherit;font-weight:500;colo
 
 /* Presentació: text gran que s'encén en baixar */
 .intro{margin-top:44px;gap:1.05em;font-size:24px;line-height:1.55;letter-spacing:-.045em;font-weight:500;color:var(--text)}
+/* En canviar de tema ja es mouen sols els colors de :root. Si l'element hi afegeix la seva transició, va endarrerit i la paraula desapareix a mig canvi */
+.canviant :is(.m,.dis,.d-ia .t,.xarxes a,.so,.idioma>*,.lloc button,.dalt,.tanca){transition:none!important}
 .junt{white-space:nowrap}
 .js .intro:not(.tot) :is(.m,.dis){color:color-mix(in srgb,var(--text) 24%,var(--fons))}
 .js .intro:not(.tot) :is(.viu,.llum){color:var(--text)}

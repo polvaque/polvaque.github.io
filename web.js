@@ -50,7 +50,9 @@
 
   // Tema clar i fosc
   const botons = $("[data-tema]").filter((b) => b.tagName === "BUTTON")
+  let canviant
   const posaTema = (t, desa) => {
+    if (desa) { arrel.classList.add("canviant"); clearTimeout(canviant); canviant = setTimeout(() => arrel.classList.remove("canviant"), 480) }
     arrel.dataset.tema = t
     botons.forEach((b) => { const s = b.dataset.tema === t; b.setAttribute("aria-checked", s); b.tabIndex = s ? 0 : -1 })
     document.querySelector("meta[name=theme-color]").content = t === "fosc" ? "#121113" : "#fdfcfa"
