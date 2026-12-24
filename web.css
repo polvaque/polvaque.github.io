@@ -209,7 +209,7 @@ body:has(.projecte){padding-top:52px}@media(max-width:1200px){body:has(.projecte
 .etiquetes{display:flex;flex-wrap:wrap;gap:6px;margin-top:18px}.etiquetes li{padding:4px 11px;border-radius:99px;background:var(--sup);font-size:14px;line-height:1.5;font-weight:500;letter-spacing:-.02em}
 .dades{display:flex;flex-wrap:wrap;gap:14px 56px;margin-top:32px}.dades dt{font-size:15px;color:var(--suau);line-height:1.4}.dades dd{margin-top:2px;font-size:18px;line-height:1.4;color:var(--text);font-weight:600;letter-spacing:-.035em}
 .cos section{margin-top:36px}.cos h2{font-size:20px;line-height:1.35;letter-spacing:-.04em;font-weight:600}.cos section p,.punts{margin-top:8px;max-width:620px;font-size:18px;line-height:1.55;text-wrap:pretty}
-.punts li{position:relative;padding:2px 0 2px 18px}.punts li::before{content:"";position:absolute;left:3px;top:calc(2px + .775em);width:6px;height:6px;margin-top:-3px;border-radius:9px;background:#2fb36a}
+.punts li{position:relative;padding:2px 0 2px 18px}.punts li::before{content:"";position:absolute;left:3px;top:calc(2px + .775em);width:6px;height:6px;margin-top:-3px;border-radius:9px;background:#2fb36a}.punts li:has(b){padding-block:7px}.punts li:has(b)::before{top:calc(7px + .775em)}.punts b{display:block;font-weight:600;color:var(--text)}
 .emprades{display:flex;flex-wrap:wrap;gap:12px 26px;margin-top:14px}.emprades li{display:flex;align-items:center;gap:10px;font-size:17px;font-weight:600;color:var(--text);letter-spacing:-.035em}.emprades .tessela{width:32px;height:32px}
 .nota{margin-top:28px;font-size:14px;color:var(--suau);letter-spacing:-.02em}
 /* Targeta per parlar-ne. El punt verd surt només dins de l'horari, com al peu */
