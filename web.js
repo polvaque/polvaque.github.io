@@ -128,8 +128,8 @@
     if (quiet || calma.matches || !("IntersectionObserver" in window)) firma.classList.add("tot")
     else { const mira = new IntersectionObserver(([x]) => {
       if (!x.isIntersecting) return
-      mira.disconnect(); const T = $("mask path", firma), D = [1050, 330, 330, 480, 130]; let e = 700
-      T.forEach((p, i) => { p.style.cssText = `--d:${D[i]}ms;--e:${e}ms`; e += D[i] + (i ? 50 : 90) })
+      mira.disconnect(); const T = $("mask path", firma), D = [820, 260, 260, 380, 100]; let e = 550
+      T.forEach((p, i) => { p.style.cssText = `--d:${D[i]}ms;--e:${e}ms`; e += D[i] + (i ? 40 : 70) })
       firma.querySelector(".tinta").setAttribute("mask", "url(#ploma)"); firma.classList.add("escriu")
       T.at(-1).addEventListener("animationend", () => { firma.classList.replace("escriu", "tot"); firma.querySelector(".tinta").removeAttribute("mask") }, { once: true })
     }, { threshold: .7 })
