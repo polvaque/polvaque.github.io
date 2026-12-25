@@ -139,8 +139,8 @@ img{display:block;max-width:100%}h1,h2,h3{font-size:inherit;font-weight:500;colo
 .gin{display:inline-block;position:relative;vertical-align:middle;top:-.06em;height:1.42em;margin:-.2em .08em;letter-spacing:0;cursor:default}
 .gin.viu{animation:salta .55s var(--surt)}@keyframes salta{from{opacity:0;scale:.4;rotate:-14deg;width:0;margin-inline:-.25em 0;padding-inline:0}}
 .g-apps{display:inline-flex;gap:0;cursor:default}
-.app{position:relative;flex:none;z-index:calc(5 - var(--n));width:1.5em;height:1.5em;margin-block:auto;border-radius:99px;display:grid;place-items:center;box-shadow:0 0 0 .09em var(--fons);transition:translate .4s cubic-bezier(.3,1.5,.5,1),rotate .4s cubic-bezier(.3,1.5,.5,1)}.app+.app{margin-left:-.14em}.app svg{width:.92em;height:.92em;display:block}.app::after{content:"";position:absolute;inset:0 0 -.25em}
-.app-claude{background:#d97757}.app-codex{background:linear-gradient(160deg,#a99bff,#4338f5)}.app-grok,.app-perplexity{background:#000}.app-gemini{background:#e6edfb}[data-tema=fosc] :is(.app-grok,.app-perplexity){background:#2a2b2e}
+.app{position:relative;flex:none;z-index:calc(5 - var(--n));width:1.5em;height:1.5em;margin-block:auto;border-radius:99px;display:grid;place-items:center;box-shadow:0 0 0 .09em var(--fons);transition:translate .4s cubic-bezier(.3,1.5,.5,1),rotate .4s cubic-bezier(.3,1.5,.5,1)}.app+.app{margin-left:-.14em}.app svg{width:.92em;height:.92em;display:block}.app img{width:100%;height:100%;display:block;scale:1.06;clip-path:circle(47.17%)}.app::after{content:"";position:absolute;inset:0 0 -.25em}
+.app-claude{background:#d97757}.app-codex{background:linear-gradient(160deg,#a99bff,#4338f5)}.app-perplexity{background:#000}.app-gemini{background:#e6edfb}[data-tema=fosc] .app-perplexity{background:#2a2b2e}
 /* s'obre l'espai i les icones creixen una darrere l'altra */
 .viu.g-apps{animation:obre-apps .4s var(--surt)}@keyframes obre-apps{from{width:0}to{width:6.94em}}.viu.g-apps .app{animation:creix .42s calc(.16s + var(--n)*.075s) cubic-bezier(.25,1.2,.45,1) backwards}@keyframes creix{from{scale:0;opacity:0}}
 /* una sola etiqueta per a totes: es posa sota de cada icona, llisca i canvia de mida */
