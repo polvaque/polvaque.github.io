@@ -152,7 +152,6 @@
         intro.classList.remove("tot"); nous.forEach((el) => el.classList.remove("ences")); void intro.offsetHeight; intro.classList.remove("mesura"); intro.style.minHeight = h + "px"; enllesteix()
       }
       reserva(); document.fonts?.ready.then(reserva); let w = innerWidth; addEventListener("resize", () => { if (w !== innerWidth) { w = innerWidth; reserva() } })
-      let fets = 0, meta = 0, raf = 0, espera = 0
       const encen = (el) => el.classList.add("viu", "ences")
       // La paraula s'encén normal i tot seguit es transforma. El text i les paraules van en una sola fila: el text s'espera un moment a cadascuna i així mai no li passa al davant
       const transforma = (el) => {
@@ -161,34 +160,53 @@
         parts.map(ample).forEach((z, i) => { const m = parts[i].animate([{ width: a[i] + "px" }, { width: z + "px" }], { duration: 380, delay: i * 90, easing: "cubic-bezier(.23,1,.32,1)", fill: "backwards" }); amples.add(m); m.onfinish = m.oncancel = () => amples.delete(m) })
         if (el.matches(".d-codi")) barreja(el)
       }
-      let pausa = 16
-      const pas = (t) => {
-        if (t - espera > pausa) {
-          espera = t; pausa = 16
-          for (let n = Math.max(1, Math.ceil((meta - fets) * .1)); n > 0 && fets < meta; n--) {
-            const el = trossos[fets++]; if (el.matches(".m")) { encen(el); continue }
-            el.classList.add("llum"); setTimeout(transforma, 60, el); pausa = meta - fets > 25 ? 60 : 90; break
-          }
+      // La llum avança seguida, com una taca amb la vora difuminada: cada paraula s'encén d'esquerra a dreta, segons on és la llum, i no de cop (en Pol, 26-12-2026).
+      // Es compta en paraules; una paraula animada val per quatre. El primer paràgraf s'encén sol en entrar i la resta, en baixar
+      const VORA = 6, n = trossos.length, normal = trossos.map((el) => el.matches(".m")), lloc = []; let llarg = 0
+      trossos.forEach((_, i) => { if (i === primers) llarg += VORA; lloc.push(llarg); llarg += normal[i] ? 1 : 4 }); llarg += VORA
+      const P = lloc[primers], suau = (x) => (x = Math.min(1, Math.max(0, x)), x * x * (3 - 2 * x))
+      let llum = 0, guia = 0, meta = 0, fets = 0, raf = 0, abans = 0, passat = -1e9, pausa = 0, esp = normal.indexOf(false)
+      const toca = () => lloc[esp] + VORA / 2, seguent = () => { esp = normal.indexOf(false, esp + 1); if (esp < 0) esp = n }
+      const pinta = () => {
+        for (let i = fets; i < n && lloc[i] < llum; i++) {
+          const el = trossos[i], d = llum - lloc[i]
+          if (normal[i]) {
+            if (d - 1 >= VORA) { if (!el.classList.contains("viu")) { el.classList.remove("vora"); el.removeAttribute("style"); encen(el) } }
+            else { el.classList.add("vora"); el.style.setProperty("--a", (.24 + .76 * suau(d / VORA)).toFixed(3)); el.style.setProperty("--b", (.24 + .76 * suau((d - 1) / VORA)).toFixed(3)) }
+          } else if (i >= esp) el.style.setProperty("--l", (24 + 76 * suau((d - 1) / VORA)).toFixed(1) + "%")
         }
-        raf = fets < meta ? requestAnimationFrame(pas) : 0
+        while (fets < n && trossos[fets].classList.contains("viu")) fets++
       }
-      // en baixar, una paraula animada compta com quatre de normals: té el seu tros de recorregut
-      const pesos = trossos.slice(primers).map((el) => el.matches(".m") ? 1 : 4), total = pesos.reduce((a, b) => a + b, 0)
-      const fins = (p) => { let q = p * total, i = 0; while (i < pesos.length && q >= pesos[i] - .01) q -= pesos[i++]; return primers + i }
-      llegit = () => fets < primers ? fets / primers : 1 + pesos.slice(0, fets - primers).reduce((a, b) => a + b, 0) / total
-      if (quiet) { // ve d'un altre idioma: el que ja estava encès hi torna acabat, sense repetir cap animació
-        fets = meta = venia < 1 ? Math.round(venia * primers) : fins(venia - 1); trossos.slice(0, fets).forEach(encen); enllesteix()
+      const pas = (t) => {
+        // dos passos seguits: arrenca i frena a poc a poc, sense cap estrebada
+        const k = 1 - Math.exp(-Math.min(abans ? t - abans : 16, 50) / 105); abans = t
+        guia += (meta - guia) * k; llum += (guia - llum) * k; if (meta - llum < .01) llum = guia = meta
+        // les paraules animades, d'una en una: la llum s'espera un moment a cadascuna i el text del davant no li passa
+        if (t - passat < pausa) llum = Math.min(llum, passa)
+        else if (esp < n && llum >= toca()) {
+          const el = trossos[esp]; llum = Math.min(llum, passa = lloc[esp] + 4); passat = t; pausa = meta - llum > 25 ? 60 : 90; seguent(); if (esp < n) llum = Math.min(llum, passa = Math.min(passa, toca() - .01))
+          el.classList.add("llum"); el.style.removeProperty("--l"); setTimeout(transforma, 60, el)
+        }
+        pinta(); if (llum < meta) raf = requestAnimationFrame(pas); else raf = abans = 0
+      }
+      let passa = 0
+      const engega = () => { raf ||= requestAnimationFrame(pas) }
+      llegit = () => llum < P ? llum / P : 1 + (llum - P) / (llarg - P)
+      if (quiet) { // ve d'un altre idioma: la llum torna on era i el que ja estava encès surt acabat, sense repetir cap animació
+        llum = guia = meta = venia < 1 ? venia * P : P + (venia - 1) * (llarg - P)
+        while (esp < n && llum >= toca()) { encen(trossos[esp]); seguent() }
+        pinta(); enllesteix()
       }
       const mira = () => {
         const fi = Math.max(400, intro.getBoundingClientRect().bottom + scrollY - innerHeight * .62)
         const p = Math.min(1, scrollY / fi)
-        meta = Math.max(meta, fins(p))
-        if (!raf && fets < meta) raf = requestAnimationFrame(pas)
+        meta = Math.max(meta, P + p * (llarg - P))
+        if (llum < meta) engega()
         if (p === 1) removeEventListener("scroll", mira)
       }
       setTimeout(() => { mira(); addEventListener("scroll", mira, { passive: true }) }, 650)
       // qui hi arriba amb el teclat ha de poder llegir l'enllaç
-      intro.addEventListener("focusin", () => { meta = trossos.length; raf ||= requestAnimationFrame(pas) })
+      intro.addEventListener("focusin", () => { meta = llarg; engega() })
     }
 
     // Icones d'IA: una sola etiqueta que llisca d'una a l'altra
