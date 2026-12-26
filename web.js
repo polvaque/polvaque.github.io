@@ -67,14 +67,16 @@
     })
   })
 
-  // Idioma: en canviar, la pàgina queda a la mateixa alçada i no repeteix l'entrada
+  // Idioma: en canviar, la pàgina queda a la mateixa alçada i no repeteix l'entrada. El text de la presentació segueix encès fins allà on era, ni més ni menys
+  let llegit = () => 2, venia = 2 // de 0 a 1, el primer paràgraf; d'1 a 2, la resta
   $(".idioma a").forEach((a) => a.addEventListener("click", (e) => {
     if (a.getAttribute("aria-current")) return e.preventDefault()
-    try { sessionStorage.setItem("canvi-idioma", String(scrollY)) } catch {}
+    try { sessionStorage.setItem("canvi-idioma", String(scrollY)); sessionStorage.setItem("llegit", String(llegit())) } catch {}
   }))
   if (quiet) document.querySelector("[data-intro]")?.classList.add("tot") // abans de moure la pàgina: canvia l'alçada
   if (quiet) try {
     const y = +sessionStorage.getItem("canvi-idioma"); sessionStorage.removeItem("canvi-idioma")
+    venia = +(sessionStorage.getItem("llegit") ?? 2); sessionStorage.removeItem("llegit")
     scrollTo({ top: y, behavior: "instant" })
   } catch {}
 
@@ -137,15 +139,17 @@
   }
   if (intro) {
     const trossos = $(".m,.dis,.gin", intro), primers = $(".m,.dis,.gin", intro.firstElementChild).length
-    if (quiet || calma.matches) { intro.classList.add("tot"); trossos.forEach((el) => el.classList.add("ences")) }
+    if (calma.matches) { intro.classList.add("tot"); trossos.forEach((el) => el.classList.add("ences")) }
     else {
       // els dibuixos no ocupen lloc fins que surten: es mira com quedarà tot acabat, es reserva l'alçada i es fixen els salts de línia, i així res no es mou de lloc
       const amples = new Set()
+      // en mesurar, les animacions d'entrada tornen a començar: les de les paraules que ja hi eren es donen per fetes
+      const enllesteix = () => intro.getAnimations({ subtree: true }).forEach((a) => a.effect.getComputedTiming().endTime < 1e6 && a.finish())
       const reserva = () => {
         amples.forEach((a) => a.cancel()); intro.style.minHeight = ""; $("br.fix", intro).forEach((x) => x.remove()); const nous = trossos.filter((el) => !el.classList.contains("ences")); nous.forEach((el) => el.classList.add("ences")); intro.classList.add("mesura", "tot")
         const h = intro.offsetHeight, salts = []; alt = parseFloat(getComputedStyle(intro).lineHeight); for (const p of intro.children) { const dalt = p.getBoundingClientRect().top; let x = 0; for (const el of $(".junt,.gin,.m", p)) { if (el.matches(".junt .m")) continue; const r = el.getBoundingClientRect(), l = Math.floor((r.top + r.height / 2 - dalt) / alt); if (l > x) salts.push(el); x = l } }
         salts.forEach((el) => { if (el.previousElementSibling?.tagName !== "BR") el.before(Object.assign(document.createElement("br"), { className: "fix" })) })
-        intro.classList.remove("tot"); nous.forEach((el) => el.classList.remove("ences")); void intro.offsetHeight; intro.classList.remove("mesura"); intro.style.minHeight = h + "px"
+        intro.classList.remove("tot"); nous.forEach((el) => el.classList.remove("ences")); void intro.offsetHeight; intro.classList.remove("mesura"); intro.style.minHeight = h + "px"; enllesteix()
       }
       reserva(); document.fonts?.ready.then(reserva); let w = innerWidth; addEventListener("resize", () => { if (w !== innerWidth) { w = innerWidth; reserva() } })
       let fets = 0, meta = 0, raf = 0, espera = 0
@@ -171,6 +175,10 @@
       // en baixar, una paraula animada compta com quatre de normals: té el seu tros de recorregut
       const pesos = trossos.slice(primers).map((el) => el.matches(".m") ? 1 : 4), total = pesos.reduce((a, b) => a + b, 0)
       const fins = (p) => { let q = p * total, i = 0; while (i < pesos.length && q >= pesos[i] - .01) q -= pesos[i++]; return primers + i }
+      llegit = () => fets < primers ? fets / primers : 1 + pesos.slice(0, fets - primers).reduce((a, b) => a + b, 0) / total
+      if (quiet) { // ve d'un altre idioma: el que ja estava encès hi torna acabat, sense repetir cap animació
+        fets = meta = venia < 1 ? Math.round(venia * primers) : fins(venia - 1); trossos.slice(0, fets).forEach(encen); enllesteix()
+      }
       const mira = () => {
         const fi = Math.max(400, intro.getBoundingClientRect().bottom + scrollY - innerHeight * .62)
         const p = Math.min(1, scrollY / fi)
