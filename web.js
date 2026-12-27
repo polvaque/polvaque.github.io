@@ -68,15 +68,14 @@
   })
 
   // Idioma: en canviar, la pàgina queda a la mateixa alçada i no repeteix l'entrada. El text de la presentació segueix encès fins allà on era, ni més ni menys
-  let llegit = () => 2, venia = 2 // de 0 a 1, el primer paràgraf; d'1 a 2, la resta
+  let llegit = () => "2 2", venia = 2, anava = 2 // fins on és la llum i fins on anava: de 0 a 1, el primer paràgraf; d'1 a 2, la resta
   $(".idioma a").forEach((a) => a.addEventListener("click", (e) => {
     if (a.getAttribute("aria-current")) return e.preventDefault()
-    try { sessionStorage.setItem("canvi-idioma", String(scrollY)); sessionStorage.setItem("llegit", String(llegit())) } catch {}
+    try { sessionStorage.setItem("canvi-idioma", String(scrollY)); sessionStorage.setItem("llegit", llegit()) } catch {}
   }))
   if (quiet) document.querySelector("[data-intro]")?.classList.add("tot") // abans de moure la pàgina: canvia l'alçada
   if (quiet) try {
-    const y = +sessionStorage.getItem("canvi-idioma"); sessionStorage.removeItem("canvi-idioma")
-    venia = +(sessionStorage.getItem("llegit") ?? 2); sessionStorage.removeItem("llegit")
+    const y = +sessionStorage.getItem("canvi-idioma"); sessionStorage.removeItem("canvi-idioma"); [venia, anava] = (sessionStorage.getItem("llegit") ?? "2 2").split(" ").map(Number); sessionStorage.removeItem("llegit")
     scrollTo({ top: y, behavior: "instant" })
   } catch {}
 
@@ -138,8 +137,13 @@
     mira.observe(firma) }
   }
   if (intro) {
+    // Optimització: on cau cada lletra dins de la paraula, perquè el degradat sigui un de sol i l'onada les alineï quan hi passa
+    const onades = () => $(".d-optim .t", intro).forEach((t) => {
+      const em = parseFloat(getComputedStyle(t).fontSize), r = t.getBoundingClientRect(), W = r.width / em; t.style.setProperty("--W", W.toFixed(3) + "em")
+      for (const l of t.children) { const x = (l.getBoundingClientRect().left - r.left) / em; l.style.setProperty("--x", x.toFixed(3) + "em"); l.style.setProperty("--s", ((x / (W * 1.5) - .21 + 1) % 1).toFixed(3)) }
+    })
     const trossos = $(".m,.dis,.gin", intro), primers = $(".m,.dis,.gin", intro.firstElementChild).length
-    if (calma.matches) { intro.classList.add("tot"); trossos.forEach((el) => el.classList.add("ences")) }
+    if (calma.matches) { onades(); document.fonts?.ready.then(onades); intro.classList.add("tot"); trossos.forEach((el) => el.classList.add("ences")) }
     else {
       // els dibuixos no ocupen lloc fins que surten: es mira com quedarà tot acabat, es reserva l'alçada i es fixen els salts de línia, i així res no es mou de lloc
       const amples = new Set()
@@ -149,7 +153,7 @@
         amples.forEach((a) => a.cancel()); intro.style.minHeight = ""; $("br.fix", intro).forEach((x) => x.remove()); const nous = trossos.filter((el) => !el.classList.contains("ences")); nous.forEach((el) => el.classList.add("ences")); intro.classList.add("mesura", "tot")
         const h = intro.offsetHeight, salts = []; alt = parseFloat(getComputedStyle(intro).lineHeight); for (const p of intro.children) { const dalt = p.getBoundingClientRect().top; let x = 0; for (const el of $(".junt,.gin,.m", p)) { if (el.matches(".junt .m")) continue; const r = el.getBoundingClientRect(), l = Math.floor((r.top + r.height / 2 - dalt) / alt); if (l > x) salts.push(el); x = l } }
         salts.forEach((el) => { if (el.previousElementSibling?.tagName !== "BR") el.before(Object.assign(document.createElement("br"), { className: "fix" })) })
-        intro.classList.remove("tot"); nous.forEach((el) => el.classList.remove("ences")); void intro.offsetHeight; intro.classList.remove("mesura"); intro.style.minHeight = h + "px"; enllesteix()
+        intro.classList.remove("tot"); nous.forEach((el) => el.classList.remove("ences")); void intro.offsetHeight; intro.classList.remove("mesura"); intro.style.minHeight = h + "px"; onades(); enllesteix()
       }
       reserva(); document.fonts?.ready.then(reserva); let w = innerWidth; addEventListener("resize", () => { if (w !== innerWidth) { w = innerWidth; reserva() } })
       const encen = (el) => el.classList.add("viu", "ences")
@@ -191,20 +195,27 @@
       }
       let passa = 0
       const engega = () => { raf ||= requestAnimationFrame(pas) }
-      llegit = () => llum < P ? llum / P : 1 + (llum - P) / (llarg - P)
+      const part = (x) => x < P ? x / P : 1 + (x - P) / (llarg - P), punt = (f) => f < 1 ? f * P : P + (f - 1) * (llarg - P)
+      llegit = () => part(llum) + " " + part(meta)
       if (quiet) { // ve d'un altre idioma: la llum torna on era i el que ja estava encès surt acabat, sense repetir cap animació
-        llum = guia = meta = venia < 1 ? venia * P : P + (venia - 1) * (llarg - P)
+        llum = guia = punt(venia); meta = punt(anava)
         while (esp < n && llum >= toca()) { encen(trossos[esp]); seguent() }
         pinta(); enllesteix()
       }
+      let sortida = null
       const mira = () => {
         const fi = Math.max(400, intro.getBoundingClientRect().bottom + scrollY - innerHeight * .62)
-        const p = Math.min(1, scrollY / fi)
+        let p = Math.min(1, scrollY / fi)
+        // en un altre idioma el text pot fer una línia més o menys: la llum no es mou fins que no es baixa, i des d'allà va fins al final
+        if (quiet && !sortida) sortida = [p, Math.max(0, part(meta) - 1)]
+        if (sortida && p < 1) p = p <= sortida[0] ? sortida[1] : sortida[1] + (p - sortida[0]) * (1 - sortida[1]) / (1 - sortida[0])
         meta = Math.max(meta, P + p * (llarg - P))
         if (llum < meta) engega()
         if (p === 1) removeEventListener("scroll", mira)
       }
-      setTimeout(() => { mira(); addEventListener("scroll", mira, { passive: true }) }, 650)
+      // amb la lletra ja carregada (o al cap de 2,5 s, si no arriba): abans, l'alçada del text encara no és la bona i la llum compta malament
+      const espera = (ms) => new Promise((fet) => setTimeout(fet, ms))
+      Promise.all([espera(650), Promise.race([document.fonts?.ready, espera(2500)])]).then(() => { mira(); addEventListener("scroll", mira, { passive: true }) })
       // qui hi arriba amb el teclat ha de poder llegir l'enllaç
       intro.addEventListener("focusin", () => { meta = llarg; engega() })
     }
