@@ -84,7 +84,7 @@ img{display:block;max-width:100%}h1,h2,h3{font-size:inherit;font-weight:500;colo
 /* Presentació: text gran que s'encén en baixar */
 .intro{margin-top:44px;gap:1.05em;font-size:24px;line-height:1.55;letter-spacing:-.045em;font-weight:500;color:var(--text)}
 /* En canviar de tema ja es mouen sols els colors de :root. Si l'element hi afegeix la seva transició, va endarrerit i la paraula desapareix a mig canvi */
-.canviant :is(.m,.dis,.d-ia .t,.d-optim .ll,.xarxes a,.so,.idioma>*,.lloc button,.dalt,.tanca){transition:none!important}
+.canviant :is(.m,.dis,.d-ia .t,.xarxes a,.so,.idioma>*,.lloc button,.dalt,.tanca){transition:none!important}
 .junt{white-space:nowrap}
 .js .intro:not(.tot) :is(.m,.dis){color:color-mix(in srgb,var(--text) var(--l,24%),var(--fons))}
 /* La vora difuminada de la llum: web.js diu quant encesa està la paraula al començament (--a) i al final (--b) */
@@ -106,44 +106,42 @@ img{display:block;max-width:100%}h1,h2,h3{font-size:inherit;font-weight:500;colo
 .d-codi::before{content:"";position:absolute;inset:.08em 0;border-radius:.28em;background:var(--sup);opacity:0;transition:opacity .3s}.viu.d-codi::before,.tot .d-codi::before{opacity:1}
 .caret{position:relative;display:inline-block;width:.09em;height:.95em;margin-left:.08em;background:#1f9d63;vertical-align:-.14em}.viu .caret,.tot .caret{animation:parp 1.1s steps(1) infinite}@keyframes parp{50%{opacity:0}}
 /* Fins que no s'encén, el que acompanya la paraula no ocupa lloc */
-.js .intro:not(.tot) .dis:not(.viu)>:is(.caret,.moduls),.js .intro:not(.tot) .gin:not(.viu){display:none}
+.js .intro:not(.tot) .dis:not(.viu)>:is(.caret,.peca),.js .intro:not(.tot) .gin:not(.viu){display:none}
 .js .intro:not(.tot) .dis:not(.viu){padding-inline:0}.dis{transition:color .45s ease-out,padding .4s var(--surt),margin .4s var(--surt)}
 .ll{display:inline-block}
 /* Totes comencen com a paraules normals. En transformar-se, la «o» deixa pas a la peça (l'interruptor, l'engranatge) i web.js n'obre l'espai a poc a poc */
-.canvi{position:relative;display:inline-block;font-weight:inherit}.lo{display:inline-block;font-style:normal}.canvi>:is(.inter,.roda,.anelles){position:absolute;left:0;bottom:.3em;opacity:0;scale:.3}.canvi>*{transition:opacity .3s var(--d,0s),scale .55s var(--d,0s) var(--molla),filter .3s var(--d,0s)}
-.ences .canvi>.lo{position:absolute;left:0;opacity:0;scale:.6;filter:blur(3px)}.ences .canvi>:is(.inter,.roda,.anelles){position:relative;left:auto;bottom:auto;opacity:1;scale:1}
-/* Màrqueting: un missatge que arriba i agrada */
-.d-missatge.ences{padding:0 .4em;margin-inline:.04em;color:#fff}.d-missatge .t{z-index:1}.d-missatge::before{content:"";position:absolute;inset:.14em 0 .1em;border-radius:.52em .52em .52em .14em;background:linear-gradient(#36a0ff,#0a7aff);opacity:0;transition:opacity .3s;transform-origin:0 100%}.d-missatge.ences::before{opacity:1}
-.junt>.m{transition:margin .4s var(--surt)}.junt:has(.d-missatge.ences)>.m{margin-right:.16em} /* aire entre la coma i les cantonades de la paraula següent */
-.viu.d-missatge::before{animation:arriba .5s var(--surt) backwards}@keyframes arriba{from{scale:.4;opacity:0}}.js .intro:not(.tot) .d-missatge.viu,.d-missatge.ences{color:#fff}
-.cor{position:absolute;z-index:2;right:-.34em;top:-.2em;width:.74em;height:.74em;border-radius:99px;background:var(--fons);display:grid;place-items:center;box-shadow:0 0 0 1px color-mix(in srgb,var(--text) 9%,transparent),0 1px 4px rgb(0 0 0/.16)}.cor svg{width:64%;height:64%;fill:#ff3b5c}
-.viu .cor{animation:cor .55s .55s cubic-bezier(.3,1.7,.5,1) backwards}@keyframes cor{from{scale:0}}.ences .cor svg{animation:bateg 2.8s 1.4s infinite}@keyframes bateg{0%,24%,100%{scale:1}8%{scale:1.28}14%{scale:.95}19%{scale:1.14}}
-/* Estratègia: la càmera enfoca el que importa */
-.d-focus.ences{padding-inline:.34em;margin-right:.06em}.foc{position:absolute;pointer-events:none;inset:.1em 0 .02em}.foc b{position:absolute;width:.4em;height:.4em;border:.095em solid #1db45f;border-right:0;border-bottom:0;border-radius:.16em 0 0}[data-tema=fosc] .foc b{border-color:#3fd08c}
-.foc b:nth-child(1){left:0;top:0}.foc b:nth-child(2){right:0;top:0;transform:rotate(90deg)}.foc b:nth-child(3){right:0;bottom:0;transform:rotate(180deg)}.foc b:nth-child(4){left:0;bottom:0;transform:rotate(270deg)}
-.viu.d-focus .t{animation:enfoca 1s .1s ease-out backwards}@keyframes enfoca{0%,35%{filter:blur(.14em)}}.viu .foc{animation:busca 5s .1s infinite backwards}@keyframes busca{0%{scale:1.22 1.5;opacity:0}5%{opacity:1}13%{scale:.96 .9}18%,100%{scale:1}22%,28%{opacity:1}25%,31%{opacity:.35}35%,92%{opacity:1}}
+.canvi{position:relative;display:inline-block;font-weight:inherit}.lo{display:inline-block;font-style:normal}.canvi>:is(.inter,.roda){position:absolute;left:0;bottom:.3em;opacity:0;scale:.3}.canvi>*{transition:opacity .3s var(--d,0s),scale .55s var(--d,0s) var(--molla),filter .3s var(--d,0s)}
+.ences .canvi>.lo{position:absolute;left:0;opacity:0;scale:.6;filter:blur(3px)}.ences .canvi>:is(.inter,.roda){position:relative;left:auto;bottom:auto;opacity:1;scale:1}
+/* Màrqueting: un rètol de neó que fa pampallugues i s'encén. La paraula de sota deixa l'amplada i el text; web.js n'obre l'espai */
+.neo{position:relative;display:inline-block;width:0;height:0}.neo b{position:absolute;left:-.25em;bottom:-.48em;width:var(--w);height:var(--h);background:url(imatges/neo-marketing.webp) 0/200% 100% no-repeat}[data-tema=fosc] .neo b{background-image:url(imatges/neo-marketing-fosc.webp)}:lang(ca) .neo b{background-image:url(imatges/neo-marqueting.webp)}[data-tema=fosc]:lang(ca) .neo b{background-image:url(imatges/neo-marqueting-fosc.webp)}
+.neo .on{background-position-x:100%!important;filter:drop-shadow(0 0 .05em rgb(255 30 110/.75)) drop-shadow(0 0 .2em rgb(255 30 110/.5))}[data-tema=fosc] .neo .on{filter:drop-shadow(0 0 .06em rgb(255 40 120/.95)) drop-shadow(0 0 .26em rgb(255 30 110/.8))}
+.d-retol .t{transition:color .2s}.d-retol.ences .t{width:calc(var(--w) - .5em);color:transparent;white-space:nowrap}.d-retol:not(.ences) .neo{opacity:0}
+.ences .neo .on{animation:neo 5s infinite}@keyframes neo{0%,7%{opacity:0}8%,9.500%{opacity:.8}10.500%,14%{opacity:.05}15%,16%{opacity:.9}17%,19%{opacity:.25}20.500%,60%{opacity:1}61%{opacity:.55}62%,93%{opacity:1}96%,100%{opacity:0}}
+/* Els dibuixos que van darrere d'una paraula */
+.peca{display:inline-block;overflow:visible;margin:0 .02em 0 .22em;vertical-align:-.27em;stroke-linecap:round;stroke-linejoin:round}.peca *{transform-box:fill-box}
+.viu .peca{animation:entra-p .5s var(--surt)}@keyframes entra-p{from{width:0;margin-inline:0;opacity:0;scale:.4}}
+/* Estratègia: un dard que clava el centre de la diana */
+.p-diana{margin-right:-.11em}.di-t{transform-origin:50% 50%;animation:di-t 4.600s infinite}@keyframes di-t{0%,19%{transform:none}21%{transform:translate(-2.200px,2.200px) scale(.96)}24%{transform:translate(1.200px,-1.200px)}27%{transform:translate(-.5px,.5px)}30%,100%{transform:none}}
+.di-o{fill:none;stroke:#e8352c;stroke-width:2;opacity:0;transform-origin:50% 50%;animation:di-o 4.600s infinite}@keyframes di-o{0%,19%{opacity:0;scale:.9}20%{opacity:.8;scale:1}36%,100%{opacity:0;scale:1.280}}
+.d1{stroke:#1d2b3a;stroke-width:2.800;fill:none}.d2{fill:#0a84ff;stroke:#0668cc;stroke-width:1}.dard{animation:dard 4.600s infinite}@keyframes dard{0%,9%{translate:26px -26px;opacity:0;animation-timing-function:cubic-bezier(.6,0,1,.7)}11%{opacity:1}19.500%{translate:-1px 1px;animation-timing-function:ease-out}23%,84%{translate:0 0;opacity:1;animation-timing-function:cubic-bezier(.5,0,.8,.4)}94%,100%{translate:16px -16px;opacity:0}}
 /* Automatitzacions: la «o» és l'interruptor de l'iPhone, que s'encén i s'apaga sol. Bola i color surten d'un sol número (--on: 0 apagat, 1 encès), així no es poden desquadrar */
 .inter{position:relative;display:inline-block;width:1.32em;height:.8em;margin:0 .07em;border-radius:99px;background:linear-gradient(rgb(52 199 89/var(--on)),rgb(52 199 89/var(--on))) currentColor;vertical-align:-.135em}.inter::after{content:"";position:absolute;left:.05em;top:.05em;width:.7em;height:.7em;border-radius:99px;background:var(--fons);translate:calc(var(--on)*.52em) 0;transition:background .4s}
 .ences .inter{--on:1;background-color:var(--apagat);animation:interruptor 5s .5s cubic-bezier(.45,0,.15,1) infinite backwards}.ences .inter::after{background:#fff;box-shadow:0 .08em .2em rgb(0 0 0/.2),0 .02em .03em rgb(0 0 0/.14)}@keyframes interruptor{0%,14%,88%,100%{--on:0}27%,75%{--on:1}}
 .d-auto{--apagat:#dcdce0}[data-tema=fosc] .d-auto{--apagat:#39393d}
-/* Optimització: les lletres van una mica desordenades i una onada verd-blavosa les alinea en passar. L'onada és com la mostra d'en Pol (27-12-2026): vora marcada al darrere i cap endavant s'esvaeix fins al color del text.
-   Cada lletra porta el seu tros del mateix degradat: web.js diu on cau (--x), l'amplada de la paraula (--W) i quan li passa l'onada (--s) */
-.d-optim{--ona:#0aa392}[data-tema=fosc] .d-optim{--ona:#25cdb8}.d-optim .ll{padding-inline:.06em;margin-inline:-.06em}
-.d-optim.ences .ll{color:transparent;transition:color .3s;background:linear-gradient(90deg,var(--text) 14%,var(--ona) 21%,color-mix(in srgb,var(--ona) 92%,var(--text)) 32%,color-mix(in srgb,var(--ona) 62%,var(--text)) 48%,color-mix(in srgb,var(--ona) 28%,var(--text)) 62%,var(--text) 76%) calc(var(--x,0em)*-1) 0/calc(var(--W,5em)*1.5) 100%;-webkit-background-clip:text;background-clip:text;animation:onada 3.4s linear infinite,afina 3.4s calc(var(--s,0)*3.4s) infinite}
-@keyframes onada{to{background-position:calc(var(--W)*1.5 - var(--x)) 0}}
-@keyframes afina{0%,42%{translate:0 0;animation-timing-function:cubic-bezier(.45,0,.55,1)}68%,82%{translate:0 calc(var(--j)*1em);animation-timing-function:cubic-bezier(.3,1.35,.5,1)}100%{translate:0 0}}
-.d-optim .ll:nth-child(4n+1){--j:.09}.d-optim .ll:nth-child(4n+2){--j:-.12}.d-optim .ll:nth-child(4n+3){--j:.06}.d-optim .ll:nth-child(4n){--j:-.08}
+/* Optimització: l'agulla d'un marcador de tres colors puja fins al verd */
+.p-marcador{margin:0 -.06em 0 .2em;vertical-align:-.12em;fill:none;stroke-width:7}.agulla{stroke:var(--text);stroke-width:5;transform-box:view-box!important;transform-origin:32px 34px;rotate:56deg;animation:agulla 4.200s infinite}.eix{fill:var(--text)}@keyframes agulla{0%,10%{rotate:-68deg;animation-timing-function:cubic-bezier(.4,0,.2,1.250)}36%{rotate:58deg}44%{rotate:52deg}52%{rotate:60deg}62%,82%{rotate:56deg;animation-timing-function:cubic-bezier(.5,0,.3,1)}100%{rotate:-68deg}}
 /* Operacions: les «o» són engranatges */
-.roda{display:inline-block;width:.72em;height:.72em;margin:0 .015em;vertical-align:-.09em;fill:#f08a1d}
+.roda{display:inline-block;width:.72em;height:.72em;margin:0 .015em;vertical-align:-.09em;fill:#0a84ff}
 .ences .roda{animation:roda 5s linear infinite}.ences .ll~.ll .roda{animation-direction:reverse}@keyframes roda{to{rotate:360deg}}
-/* Sistemes: tres mòduls en una graella de quatre llocs; cada un passa al lloc que queda lliure, d'un en un */
-.moduls{position:relative;display:inline-block;width:.74em;height:.74em;margin-left:.2em;vertical-align:-.08em}.moduls b{position:absolute;left:0;top:0;width:.335em;height:.335em;border-radius:.1em;background:color-mix(in srgb,var(--text) 30%,var(--fons));translate:.405em .405em}.moduls b:nth-child(1){background:#6f5cf0}[data-tema=fosc] .moduls b:nth-child(1){background:#8d7dff}.moduls b:nth-child(2){translate:.405em 0}.moduls b:nth-child(3){translate:0 0}
-.viu .moduls{animation:entra-m .5s var(--surt)}@keyframes entra-m{from{width:0;margin-left:0;opacity:0;scale:.4}}
-.ences .moduls b{animation:modul 7.2s cubic-bezier(.6,0,.2,1) infinite}.ences .moduls b:nth-child(2){animation-delay:-4.8s}.ences .moduls b:nth-child(3){animation-delay:-2.4s}
-@keyframes modul{0%{translate:.405em .405em}8.33%,25%{translate:0 .405em}33.33%,50%{translate:0 0}58.33%,75%{translate:.405em 0}83.33%,100%{translate:.405em .405em}}
-/* Integracions: la «o» són dues anelles que s'uneixen */
-.anelles{display:inline-block;width:1.12em;height:.64em;margin:0 -.03em;vertical-align:-.06em;overflow:visible;fill:none;stroke-width:3.3}.an-a{stroke:#0a7aff}.an-b{stroke:#5cb8ff}[data-tema=fosc] .an-a{stroke:#3d97ff}[data-tema=fosc] .an-b{stroke:#8fd0ff}
-.ences .an-a{animation:uneix-a 4.2s .4s infinite backwards}.ences .an-b{animation:uneix-b 4.2s .4s infinite backwards}@keyframes uneix-a{0%,8%,100%{transform:translateX(-1.7px);animation-timing-function:cubic-bezier(.3,1.5,.5,1)}26%,84%{transform:none;animation-timing-function:cubic-bezier(.5,0,.3,1)}}@keyframes uneix-b{0%,8%,100%{transform:translateX(1.7px);animation-timing-function:cubic-bezier(.3,1.5,.5,1)}26%,84%{transform:none;animation-timing-function:cubic-bezier(.5,0,.3,1)}}
+/* Sistemes: un robot que mira, parpelleja i somriu */
+.p-robot path{fill:none}.ro-a{stroke:#8d9bb3;stroke-width:2.600}.ro-b{fill:#ff3b6b;animation:ro-b 5.600s infinite}@keyframes ro-b{0%,58%,72%,100%{fill:#ff3b6b}60%,70%{fill:#30d158}}.ro-o{fill:#8d9bb3}.ro-c{fill:#c3cfe2}[data-tema=fosc] .ro-c{fill:#d3dcea}.ro-p{fill:#1a2030}.ro-u{fill:#4fd8ff;transform-origin:50% 50%;animation:ro-u 5.600s infinite}.ro-f{opacity:0;animation:ro-f 5.600s infinite}.ro-f path{stroke:#4fd8ff;stroke-width:3}.ro-g{transform-origin:50% 90%;animation:ro-g 5.600s infinite}
+@keyframes ro-u{0%,8%{transform:none}12%,24%{transform:translateX(-3px)}28%,40%{transform:translateX(3px)}44%,49%{transform:none}51%{transform:scaleY(.1)}53%,57%{transform:none;opacity:1}58.500%{transform:scaleY(.1);opacity:1}58.600%,82%{opacity:0;transform:scaleY(.1)}82.100%{opacity:1;transform:scaleY(.1)}85%,100%{opacity:1;transform:none}}@keyframes ro-f{0%,58.500%{opacity:0}58.600%,82%{opacity:1}82.100%,100%{opacity:0}}@keyframes ro-g{0%,8%{transform:none}13%,23%{transform:rotate(-5deg)}29%,39%{transform:rotate(5deg)}45%,57%{transform:none}61%{transform:translateY(-3px)}65%{transform:none}69%{transform:translateY(-2px)}73%,100%{transform:none}}
+/* Integracions: la paraula se separa en dues meitats connectades i es torna a unir. L'esquerra no es mou, per no acostar-se a la coma; la dreta s'emporta el punt final */
+.d-meitats .t{display:inline-flex;align-items:center}.d-meitats b{font-weight:inherit}.d-meitats.ences .t{padding-right:.4em}.pont{position:relative;width:0;height:0}.pont i{position:absolute;left:0;top:.06em;width:.9em;height:.13em;margin-left:-.23em;border-radius:9px;background:linear-gradient(90deg,#0a7aff,#1fbf5a);opacity:0}
+.ences .m1{animation:m1 4.600s infinite}.ences .m2{animation:m2 4.600s infinite}.ences .pont i{animation:pont 4.600s infinite}
+@keyframes m1{0%,4%{translate:0 0;color:var(--text);animation-timing-function:cubic-bezier(.3,0,.2,1)}16%,40%{translate:0 0;color:#0a7aff;animation-timing-function:cubic-bezier(.6,0,.2,1.200)}54%{color:color-mix(in srgb,#12a0b4 70%,var(--text));translate:0 0}64%,100%{translate:0 0;color:var(--text)}}
+@keyframes m2{0%,4%{translate:0 0;color:var(--text);animation-timing-function:cubic-bezier(.3,0,.2,1)}16%,40%{translate:.44em 0;color:#1fa653;animation-timing-function:cubic-bezier(.6,0,.2,1.200)}54%{color:color-mix(in srgb,#12a0b4 70%,var(--text));translate:0 0}64%,100%{translate:0 0;color:var(--text)}}
+@keyframes pont{0%,14%{scale:0 1;opacity:0}15%{opacity:1}26%,40%{scale:.52 1;opacity:1;animation-timing-function:cubic-bezier(.6,0,.2,1)}52%{scale:0 1;opacity:1}53%,100%{opacity:0;scale:0 1}}
 /* Intel·ligència artificial: lletres de pantalla */
 .d-ia .t{transition:color .3s}.viu.d-ia .t,.tot .d-ia .t{color:transparent;background:linear-gradient(90deg,#5b63f5,#a04df0 30%,#16a7c9 55%,#5b63f5) 0 0/220% 100%;-webkit-background-clip:text;background-clip:text;animation:circula 5s linear infinite}@keyframes circula{to{background-position:-220% 0}}
 .d-ia .t::after{content:"";position:absolute;top:.1em;bottom:.06em;left:0;width:2px;border-radius:9px;background:#6f78ff;box-shadow:0 0 .5em .12em rgb(111 120 255/.55);opacity:0}.viu.d-ia .t::after{animation:escaneja 1.1s .15s cubic-bezier(.5,0,.4,1) both}@keyframes escaneja{0%{left:0;opacity:0}12%,85%{opacity:1}100%{left:100%;opacity:0}}

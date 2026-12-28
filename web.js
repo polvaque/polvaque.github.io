@@ -137,13 +137,8 @@
     mira.observe(firma) }
   }
   if (intro) {
-    // Optimització: on cau cada lletra dins de la paraula, perquè el degradat sigui un de sol i l'onada les alineï quan hi passa
-    const onades = () => $(".d-optim .t", intro).forEach((t) => {
-      const em = parseFloat(getComputedStyle(t).fontSize), r = t.getBoundingClientRect(), W = r.width / em; t.style.setProperty("--W", W.toFixed(3) + "em")
-      for (const l of t.children) { const x = (l.getBoundingClientRect().left - r.left) / em; l.style.setProperty("--x", x.toFixed(3) + "em"); l.style.setProperty("--s", ((x / (W * 1.5) - .21 + 1) % 1).toFixed(3)) }
-    })
     const trossos = $(".m,.dis,.gin", intro), primers = $(".m,.dis,.gin", intro.firstElementChild).length
-    if (calma.matches) { onades(); document.fonts?.ready.then(onades); intro.classList.add("tot"); trossos.forEach((el) => el.classList.add("ences")) }
+    if (calma.matches) { intro.classList.add("tot"); trossos.forEach((el) => el.classList.add("ences")) }
     else {
       // els dibuixos no ocupen lloc fins que surten: es mira com quedarà tot acabat, es reserva l'alçada i es fixen els salts de línia, i així res no es mou de lloc
       const amples = new Set()
@@ -153,13 +148,13 @@
         amples.forEach((a) => a.cancel()); intro.style.minHeight = ""; $("br.fix", intro).forEach((x) => x.remove()); const nous = trossos.filter((el) => !el.classList.contains("ences")); nous.forEach((el) => el.classList.add("ences")); intro.classList.add("mesura", "tot")
         const h = intro.offsetHeight, salts = []; alt = parseFloat(getComputedStyle(intro).lineHeight); for (const p of intro.children) { const dalt = p.getBoundingClientRect().top; let x = 0; for (const el of $(".junt,.gin,.m", p)) { if (el.matches(".junt .m")) continue; const r = el.getBoundingClientRect(), l = Math.floor((r.top + r.height / 2 - dalt) / alt); if (l > x) salts.push(el); x = l } }
         salts.forEach((el) => { if (el.previousElementSibling?.tagName !== "BR") el.before(Object.assign(document.createElement("br"), { className: "fix" })) })
-        intro.classList.remove("tot"); nous.forEach((el) => el.classList.remove("ences")); void intro.offsetHeight; intro.classList.remove("mesura"); intro.style.minHeight = h + "px"; onades(); enllesteix()
+        intro.classList.remove("tot"); nous.forEach((el) => el.classList.remove("ences")); void intro.offsetHeight; intro.classList.remove("mesura"); intro.style.minHeight = h + "px"; enllesteix()
       }
       reserva(); document.fonts?.ready.then(reserva); let w = innerWidth; addEventListener("resize", () => { if (w !== innerWidth) { w = innerWidth; reserva() } })
       const encen = (el) => el.classList.add("viu", "ences")
       // La paraula s'encén normal i tot seguit es transforma. El text i les paraules van en una sola fila: el text s'espera un moment a cadascuna i així mai no li passa al davant
       const transforma = (el) => {
-        const parts = el.matches(".d-codi") ? [el.querySelector(".t")] : $(".canvi", el), ample = (x) => parseFloat(getComputedStyle(x).width), a = parts.map(ample)
+        const parts = el.matches(".d-codi,.d-retol") ? [el.querySelector(".t")] : $(".canvi", el), ample = (x) => parseFloat(getComputedStyle(x).width), a = parts.map(ample)
         parts.forEach((x, i) => x.style.setProperty("--d", i * 90 + "ms")); encen(el)
         parts.map(ample).forEach((z, i) => { const m = parts[i].animate([{ width: a[i] + "px" }, { width: z + "px" }], { duration: 380, delay: i * 90, easing: "cubic-bezier(.23,1,.32,1)", fill: "backwards" }); amples.add(m); m.onfinish = m.oncancel = () => amples.delete(m) })
         if (el.matches(".d-codi")) barreja(el)
