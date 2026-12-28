@@ -263,8 +263,8 @@
       L.forEach((l, i) => { const c = N[i].e + N[i].w / 2, K = N[i].w / base[i].w; l.style.transform = a ? `translate(${c - base[i].c}px,0) scale(${K})` : ""; l.style.setProperty("--inv", 1 / K); if (l === sota) nom.style.transform = `translate(calc(${c}px - 50%),${base[i].w - N[i].w - 2}px)` })
     }
     const volta = () => { a += (meta - a) * .24; if (Math.abs(meta - a) < .004) a = meta; pinta(); f = a !== meta ? requestAnimationFrame(volta) : 0 }
-    const surt = () => { meta = 0; sota?.classList.remove("sota"); sota = null; k.classList.remove("viu"); nom.classList.remove("hi"); f ||= requestAnimationFrame(volta) }
-    const entra = (l) => { if (l === sota) return; sota?.classList.remove("sota"); sota = l; l.classList.add("sota"); nom.textContent = l.dataset.nom; nom.classList.add("hi"); k.classList.add("viu"); const i = A.indexOf(l); A.forEach((y, j) => { const d = Math.abs(j - i); y.style.setProperty("--b", (d === 1 ? .5 : d === 2 ? 1 : 1.500) + "px") }) }
+    const surt = () => { meta = 0; sota?.classList.remove("sota"); sota = null; nom.classList.remove("hi"); f ||= requestAnimationFrame(volta) }
+    const entra = (l) => { if (l === sota) return; sota?.classList.remove("sota"); sota = l; l.classList.add("sota"); nom.textContent = l.dataset.nom; nom.classList.add("hi"); }
     k.addEventListener("pointermove", (e) => { if (e.pointerType !== "mouse" || innerWidth <= 640) return; if (!meta) mida(); x = e.clientX - k.getBoundingClientRect().left; if (calma.matches) { meta = 1; a = 0; pinta(); return } meta = 1; f ||= requestAnimationFrame(volta) })
     k.addEventListener("pointerleave", () => sota && surt())
     // en clicar, la icona bota com quan s'obre una app
@@ -439,7 +439,7 @@
   // Cintes dels marges (en Pol, 28-12-2026): a l'esquerra, codi (files de números que corren per dins de la corba); a la dreta, pintura (una pinzellada amb regalims, taques i gotes).
   // El traç de l'SVG marca el camí i es veu si no hi ha JavaScript; aquí es pinta cada cinta en una tela.
   // Les de l'entrada es dibuixen soles; les de mitja pàgina, segons es baixa, d'anada i de tornada i amb una mica d'inèrcia
-  const cintes = $("[data-cintes] .cinta").map((svg, n) => ({ svg, n, trac: svg.firstElementChild, codi: svg.dataset.estil === "codi", entra: !!svg.closest(".entra"), p: calma.matches ? 1 : 0, meta: calma.matches ? 1 : 0 }))
+  const cintes = $("[data-cintes] .cinta").map((svg, n) => ({ svg, n, trac: svg.firstElementChild, codi: svg.dataset.estil === "codi", ample: svg.viewBox.baseVal.width, entra: !!svg.closest(".entra"), p: calma.matches ? 1 : 0, meta: calma.matches ? 1 : 0 }))
   if (cintes.length) {
     const PAS = 3, GRUIX = 32, SIGNES = "0101010101234567890123456789{}<>/=;"
     // atzar sempre igual: el dibuix no canvia cada cop que es carrega la pàgina
@@ -460,14 +460,14 @@
       const r = c.svg.getBoundingClientRect(); c.tela?.remove(); c.tela = null; c.gotes?.forEach((x) => x.remove()); c.gotes = []
       if (!r.width) return
       if (!c.X) cami(c)
-      const caixa = c.svg.parentElement, o = caixa.getBoundingClientRect(), e = r.width / 520, gira = c.svg.matches(".curta"), b = c.trac.getBBox(), d = Math.min(devicePixelRatio || 1, 3), g = (c.codi ? GRUIX + 6 : 120) * e + 4, baix = c.codi ? g : 230 * e
-      const [a, z] = gira ? [r.right - (b.x + b.width) * e, r.right - b.x * e] : [r.left + b.x * e, r.left + (b.x + b.width) * e]
+      const caixa = c.svg.parentElement, o = caixa.getBoundingClientRect(), e = r.width / c.ample, b = c.trac.getBBox(), d = Math.min(devicePixelRatio || 1, 3), g = (c.codi ? GRUIX + 6 : 120) * e + 4, baix = c.codi ? g : 230 * e
+      const a = r.left + b.x * e, z = r.left + (b.x + b.width) * e
       const x0 = Math.max(0, Math.floor(a - g)), x1 = Math.min(arrel.clientWidth, Math.ceil(z + g)), y0 = Math.max(0, Math.floor(r.top + scrollY + b.y * e - g)) - scrollY, y1 = Math.min(arrel.scrollHeight - scrollY, Math.ceil(r.top + (b.y + b.height) * e + baix))
       if (x1 <= x0) return
       const t = document.createElement("canvas"), l = t.getContext("2d", c.codi ? {} : { willReadFrequently: true }) // la pintura, sense la targeta gràfica: les vores surten més fines
       if (!l) return
       t.width = (x1 - x0) * d; t.height = (y1 - y0) * d; t.style.cssText = `left:${x0 - o.left}px;top:${y0 - o.top}px;width:${x1 - x0}px;height:${y1 - y0}px`
-      Object.assign(c, { l, d, e, gira, tela: t, ox: (gira ? r.right : r.left) - x0, oy: r.top - y0, w: x1 - x0, h: y1 - y0 })
+      Object.assign(c, { l, d, e, tela: t, ox: r.left - x0, oy: r.top - y0, w: x1 - x0, h: y1 - y0 })
       c.codi ? lletra(c) : pinzell(c, caixa, x0 - o.left, y0 - o.top); caixa.append(t); c.svg.classList.add("copiada")
     }
 
@@ -492,13 +492,13 @@
             const i = s / e / PAS, i0 = i | 0; if (i0 >= c.m) break
             const f = i - i0, u = c.U[i0], w = c.V[i0], x = c.X[i0] + (c.X[i0 + 1] - c.X[i0]) * f - w * o, y = (c.Y[i0] + (c.Y[i0 + 1] - c.Y[i0]) * f + u * o) * e + c.oy
             if (y < y0 || y > y1 || y < -12 || y > c.h + 12) continue
-            const px = (c.gira ? -x : x) * e + c.ox; if (px < -12 || px > c.w + 12) continue
+            const px = x * e + c.ox; if (px < -12 || px > c.w + 12) continue
             const tria = xifra(k * 31 + j, 11 + c.n), signe = SIGNES.length * xifra(k, j * 17 + 1 + Math.floor(seg * (.25 + tria) + tria * 9)) | 0
             // una llum que corre més de pressa que els números, amb cua; i la punta, encesa mentre es dibuixa
             const z = ((s - seg * llum + j * 97) % cua + cua) % cua / cua, viu = Math.max(z ** 5, c.p < 1 ? 1 - Math.min(1, (fi - s) / 60) : 0)
             const vora = Math.min(1, s / S / c.fos) || 0
             l.globalAlpha = Math.min(1, .46 + .4 * tria + .6 * viu) * (c.fos ? .1 + .9 * vora : 1)
-            const cu = c.gira ? -u : u; l.setTransform(cu, w, -w, cu, px * d, y * d); l.drawImage(t, signe * q, viu > .35 ? q : 0, q, q, -A / 2, -A / 2, A, A)
+            l.setTransform(u, w, -w, u, px * d, y * d); l.drawImage(t, signe * q, viu > .35 ? q : 0, q, q, -A / 2, -A / 2, A, A)
           }
         }
       }
@@ -506,7 +506,7 @@
       tros(0, c0); if (c1 < fi) tros(c1, fi)
       if (c1 > c0) {
         l.setTransform(d, 0, 0, d, 0, 0); l.globalAlpha = 1; l.globalCompositeOperation = "destination-out"; l.lineWidth = 2 * GRUIX * e + 5; l.lineCap = "butt"; l.beginPath()
-        for (let s = c0; s <= c1; s += PAS * e) { const [x, y] = punt(c, s / e, 0); l.lineTo((c.gira ? -x : x) * e + c.ox, y * e + c.oy) }
+        for (let s = c0; s <= c1; s += PAS * e) { const [x, y] = punt(c, s / e, 0); l.lineTo(x * e + c.ox, y * e + c.oy) }
         l.stroke(); l.globalCompositeOperation = "source-over"; tros(c0, c1)
       }
     }
@@ -544,7 +544,8 @@
       const dins = (x, y) => x * e + c.ox > -10 && x * e + c.ox < c.w - 4 && y * e + c.oy > 10
       while (s < L * (c.entra ? 1 : .66)) {
         const i = Math.round(s / PAS), v = c.U[i] > 0 ? 1 : -1, cau = Math.abs(c.U[i]), r = [dau(), dau(), dau()], [x, y] = punt(c, s, v * (gruix(s, v) - 3))
-        if (cau > .3 && dins(x, y)) { const w = 3.2 + r[0] * 3.6; P.push({ tipus: 0, s, x, y, w, h: (r[1] < .3 ? 95 + r[2] * 75 : 24 + r[2] * 46) * Math.min(1, .45 + cau), a: punt(c, s - v * w * 2.6, v * (gruix(s, v) - 4)), z: punt(c, s + v * w * 2.6, v * (gruix(s, v) - 4)) }) }
+        if (cau > .3 && dins(x, y) && (c.ample < 780 || x > 250)) { // a les estretes, a l'esquerra no: caurien sobre el títol de sota
+          const w = 3.2 + r[0] * 3.6; P.push({ tipus: 0, s, x, y, w, h: (r[1] < .3 ? 95 + r[2] * 75 : 24 + r[2] * 46) * Math.min(1, .45 + cau), a: punt(c, s - v * w * 2.6, v * (gruix(s, v) - 4)), z: punt(c, s + v * w * 2.6, v * (gruix(s, v) - 4)) }) }
         s += 26 + r[1] * 74
       }
       // taques i esquitxos; en pantalles sense marge no, que caurien sobre la signatura
@@ -598,10 +599,10 @@
       const alt = innerHeight, fi = scrollY + alt >= arrel.scrollHeight - 4
       for (const c of baixant) { const r = c.svg.getBoundingClientRect(); if (!r.width || !c.X) continue
         // la punta va sempre a la mateixa alçada de la pantalla: es busca quin tros de traç hi arriba
-        const y = (alt * .78 - r.top) / (r.width / 520), k = c.Y.findIndex((v) => v > y); c.meta = fi || k < 0 ? 1 : k ? (k - 1 + (y - c.Y[k - 1]) / (c.Y[k] - c.Y[k - 1])) / c.m : 0 }
+        const y = (alt * .78 - r.top) / (r.width / c.ample), k = c.Y.findIndex((v) => v > y); c.meta = fi || k < 0 ? 1 : k ? (k - 1 + (y - c.Y[k - 1]) / (c.Y[k] - c.Y[k - 1])) / c.m : 0 }
       engega()
     }
-    cintes.forEach((c) => { c.fos = c.codi && !c.entra ? .38 : 0; munta(c) }); if (!calma.matches) mira(); if (quiet) cintes.forEach((c) => { c.p = c.entra ? surt(c) : c.meta; c.peces?.forEach((x) => (x.g = c.llarg * c.p > x.s + 30 || c.p === 1 ? 1 : 0)) }); cintes.forEach(pinta); engega()
+    cintes.forEach((c) => { c.fos = c.svg.matches(".mig .esq") ? .38 : 0; munta(c) }); if (!calma.matches) mira(); if (quiet) cintes.forEach((c) => { c.p = c.entra ? surt(c) : c.meta; c.peces?.forEach((x) => (x.g = c.llarg * c.p > x.s + 30 || c.p === 1 ? 1 : 0)) }); cintes.forEach(pinta); engega()
     let mida = arrel.clientWidth + "/" + devicePixelRatio
     if (!calma.matches) addEventListener("scroll", mira, { passive: true })
     addEventListener("resize", () => { const m = arrel.clientWidth + "/" + devicePixelRatio; if (m !== mida) { mida = m; cintes.forEach(munta); cintes.forEach(pinta) } if (!calma.matches) mira() })
