@@ -4,18 +4,65 @@
 
   // Sons: tons curts fets al moment, sense fitxers. El navegador no en deixa sentir cap fins al primer clic o tecla:
   // el motor es prepara en carregar i s'engega amb el primer gest, on sigui de la pàgina.
-  let mut = false, ctx; try { mut = localStorage.getItem("so") === "no" } catch {}
+  let mut = false, ctx, canal, granets; try { mut = localStorage.getItem("so") === "no" } catch {}
   const to = (de, a, dur, vol = .1, tipus = "sine", quan = 0) => {
     const t = ctx.currentTime + quan, o = ctx.createOscillator(), g = ctx.createGain()
     o.type = tipus; o.frequency.setValueAtTime(de, t); if (a !== de) o.frequency.exponentialRampToValueAtTime(a, t + dur)
     g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + Math.min(.004, dur / 5)); g.gain.exponentialRampToValueAtTime(.0001, t + dur)
-    o.connect(g).connect(ctx.destination); o.start(t); o.stop(t + dur + .02)
+    o.connect(g).connect(canal || ctx.destination); o.start(t); o.stop(t + dur + .02)
+  }
+  // el mateix, amb soroll en lloc d'un to: clics, cops i aire. «puja» és el temps que triga a arribar al volum
+  const aire = (dur, vol, tipus, de, a, q = 1, quan = 0, puja = .002) => {
+    if (!granets) { granets = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate); const d = granets.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1 }
+    const t = ctx.currentTime + quan, o = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain()
+    o.buffer = granets; f.type = tipus; f.Q.value = q; f.frequency.setValueAtTime(de, t); if (a !== de) f.frequency.exponentialRampToValueAtTime(a, t + dur)
+    g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + puja); g.gain.exponentialRampToValueAtTime(.0001, t + dur)
+    o.connect(f).connect(g).connect(canal || ctx.destination); o.start(t, Math.random() * .5); o.stop(t + dur + .02)
   }
   const SONS = {
     tic: () => { const f = 1450 * (.97 + Math.random() * .06); to(f, f * .93, .022, .04) },
     fosc: () => to(784, 392, .17, .1), clar: () => to(392, 784, .17, .1),
     obre: () => { to(587, 587, .07); to(880, 880, .1, .1, "sine", .07) }, tanca: () => { to(880, 880, .07); to(587, 587, .1, .1, "sine", .07) },
     fletxa: () => to(460, 690, .06, .07, "triangle"),
+  }
+  // El so de cada paraula i de cada icona de la presentació (en Pol, 28-12-2026): només en passar-hi el ratolí. Els temps van amb el gest de cada dibuix (GESTOS)
+  const MOTS = {
+    retol: () => { // un neó que fa pampallugues i s'encén
+      for (const [t, d] of [[.05, .045], [.18, .045], [.32, .7]]) { aire(.03, .13, "bandpass", 3200, 2400, 1.5, t); to(100, 100, d, .05, "sawtooth", t); to(200, 200, d, .025, "square", t); to(3150, 3100, .09, .025, "sine", t) }
+    },
+    diana: () => { // el dard surt, vola, es clava i vibra
+      aire(.07, .09, "bandpass", 2400, 1100, 1.3, 0, .015); aire(.29, .1, "bandpass", 600, 2600, 1.3, .16, .24); aire(.05, .32, "lowpass", 2200, 500, .7, .45); to(200, 70, .14, .19, "sine", .45)
+      for (let i = 0; i < 5; i++) to(165, 140, .03, .08 * .7 ** i, "triangle", .5 + i * .036)
+    },
+    codi: () => [0, .07, .15, .21, .3, .43].forEach((t, i, T) => { // sis tecles; l'última, la grossa
+      const fi = i === T.length - 1, f = fi ? 1900 : 2600 + Math.random() * 1100
+      aire(.02, fi ? .5 : .34, "bandpass", f, f * .8, 1.1, t); to(fi ? 190 : 260, fi ? 110 : 170, .03, fi ? .14 : .09, "triangle", t); aire(.012, .07, "bandpass", f * 1.2, f * 1.2, 1.4, t + .045)
+    }),
+    auto: (ences) => { aire(.012, .32, "bandpass", 3000, 2600, 1, 0); to(ences ? 520 : 780, ences ? 780 : 520, .1, .08, "triangle", .01); aire(.014, .15, "bandpass", 2100, 1900, 1, .085) },
+    marcador: () => { // l'agulla baixa i torna a pujar a petits tocs fins al verd
+      for (let i = 0; i < 4; i++) to(784 / 2 ** (i / 4), 784 / 2 ** (i / 4), .03, .045, "triangle", i * .05)
+      for (let i = 0; i < 10; i++) to(440 * 2 ** (i / 7), 440 * 2 ** (i / 7), .035, .06, "triangle", .24 + .46 * (i / 9) ** .85)
+      to(1568, 1568, .4, .08, "sine", .74); to(3136, 3136, .22, .02, "sine", .74)
+    },
+    rodes: () => { for (let i = 0; i < 10; i++) { const f = i % 2 ? 1500 : 2200; aire(.016, i % 2 ? .36 : .5, "bandpass", f, f * .8, 3, i * .052); to(i % 2 ? 150 : 200, i % 2 ? 130 : 170, .025, .06, "square", i * .052) } },
+    robot: () => { to(660, 990, .07, .05, "square"); to(990, 740, .07, .05, "square", .1); to(880, 1480, .11, .05, "square", .2) },
+    meitats: () => { // l'endoll entra, espurneja i arriba el corrent
+      aire(.08, .07, "bandpass", 1600, 3000, 1.2, 0, .06); aire(.03, .4, "lowpass", 2600, 700, .8, .09); to(160, 80, .09, .2, "sine", .09)
+      for (const t of [.13, .15, .19, .21]) aire(.012, .1, "highpass", 4200, 4200, .7, t)
+      to(220, 660, .36, .06, "sine", .16); to(440, 1320, .36, .025, "triangle", .16)
+    },
+    ia: () => [880, 1108.7, 1318.5, 1760, 2217.5, 2637].forEach((f, i) => { to(f, f, .3, .045, "sine", i * .052); to(f * 2, f * 2, .12, .012, "sine", i * .052) }),
+    claude: () => { to(523.3, 523.3, .3, .08); to(784, 784, .36, .07, "sine", .08); to(1046.5, 1046.5, .1, .02, "triangle", .08) },
+    codex: () => { to(1046.5, 1046.5, .05, .035, "square"); to(1568, 1568, .08, .035, "square", .075) },
+    grokbot: () => { to(196, 330, .12, .13, "triangle"); to(330, 247, .15, .11, "triangle", .11) },
+    gemini: () => [1568, 2093, 3136].forEach((f, i) => to(f, f, .22, .045, "sine", i * .055)),
+    perplexity: () => { to(1175, 1150, .4, .08); to(1175, 1150, .34, .025, "sine", .2) },
+  }
+  const toca = (n, x) => {
+    if (n in SONS) { canal = null; return SONS[n](x) }
+    // cada paraula té el seu canal: en passar a una altra, la d'abans s'apaga suaument i no s'amunteguen
+    if (canal) { canal.gain.setValueAtTime(1, ctx.currentTime); canal.gain.linearRampToValueAtTime(0, ctx.currentTime + .05) }
+    canal = ctx.createGain(); canal.connect(ctx.destination); MOTS[n](x)
   }
   let gest = false, obertA = -1e9
   const sona = () => ctx?.state === "running", botoSo = $("[data-so]")[0]
@@ -29,10 +76,10 @@
       return sona() ? Promise.resolve() : ctx.resume()
     } catch { return Promise.reject() }
   }
-  const so = (n) => {
+  const so = (n, x) => {
     if (mut) return
-    if (sona()) return SONS[n]()
-    if (gest) { const t = performance.now(); engega().then(() => { if (performance.now() - t < 500) SONS[n]() }).catch(() => {}) }
+    if (sona()) return toca(n, x)
+    if (gest) { const t = performance.now(); engega().then(() => { if (performance.now() - t < 500) toca(n, x) }).catch(() => {}) }
   }
   for (const e of ["pointerdown", "pointerup", "touchend", "click", "keydown"]) addEventListener(e, () => { gest = true; if (!mut && !sona()) engega().catch(() => {}) }, { capture: true, passive: true })
   if (!mut) engega().catch(() => {})
@@ -240,6 +287,34 @@
       pas(); n = setInterval(pas, 34)
     }))
     $(".d-codi", intro).forEach((el) => el.addEventListener("pointerenter", () => el.classList.contains("ences") && barreja(el)))
+    // Sons de la presentació: només quan el ratolí es mou i entra en una paraula o icona ja encesa. Ni en carregar la pàgina ni quan el text passa per sota en baixar.
+    // El dibuix fa el seu gest alhora que sona: surt de com estigui en aquell moment i, en acabar, l'animació de sempre continua
+    const estil = (x) => getComputedStyle(x), temps = (el, noms, t) => el.getAnimations({ subtree: true }).forEach((a) => { if (noms.includes(a.animationName)) a.currentTime = t })
+    const GESTOS = {
+      retol: (el) => { temps(el, ["neo"], 730); el.querySelector(".on").animate([.05, .05, .9, .05, .05, .85, .15, 1, 1].map((opacity, i) => ({ opacity, offset: [0, .09, .1, .2, .34, .35, .5, .62, 1][i] })), 520) },
+      diana: (el) => {
+        const d = el.querySelector(".dard"), { translate, opacity } = estil(d); temps(el, ["dard", "di-t", "di-o"], 447)
+        d.animate([{ translate, opacity }, { translate: "11px -11px", opacity: 0, offset: .2 }, { translate: "17px -17px", opacity: 0, offset: .22 }, { translate: "15px -15px", opacity: 1, offset: .34, easing: "cubic-bezier(.6,0,1,.7)" }, { translate: "-1px 1px", opacity: 1, offset: .75 }, { translate: "0px 0px", opacity: 1 }], 600)
+      },
+      marcador: (el) => { const a = el.querySelector(".agulla"), { rotate } = estil(a); temps(el, ["agulla"], 1704); a.animate([{ rotate, easing: "ease-in-out" }, { rotate: "-68deg", offset: .25, easing: "cubic-bezier(.4,0,.3,1)" }, { rotate: "61deg", offset: .82 }, { rotate: "53deg", offset: .91 }, { rotate: "56deg" }], 900) },
+      rodes: (el) => el.getAnimations({ subtree: true }).forEach((a) => { if (a.animationName === "roda") { a.updatePlaybackRate(4); setTimeout(() => a.updatePlaybackRate(1), 520) } }),
+      robot: (el) => { const q = (s, k, ms) => el.querySelector(s).animate(k, ms); q(".ro-u", { opacity: [0, 0] }, 900); q(".ro-f", { opacity: [1, 1] }, 900); q(".ro-g", { transform: ["none", "translateY(-2px)", "none", "translateY(-1px)", "none"] }, 420) },
+    }
+    const sonaPeca = (el) => {
+      const n = el.dataset.dis || /app-(\w+)/.exec(el.className)[1]
+      if (!intro.classList.contains("tot") && !el.classList.contains("ences") && !el.closest(".g-apps.viu")) return
+      let x; if (n === "auto") { // l'interruptor canvia des de com està
+        x = +estil(el.querySelector(".inter")).getPropertyValue("--on") < .5; if (!calma.matches) temps(el, ["interruptor"], x ? 1200 : 4250)
+      } else if (!calma.matches) GESTOS[n]?.(el)
+      so(n, x)
+    }
+    let sobre = null, on = ""
+    intro.addEventListener("pointermove", (e) => {
+      const ara = e.clientX + "," + e.clientY; if (e.pointerType !== "mouse" || ara === on) return
+      on = ara; const el = e.target.closest(".dis,.app"); if (el === sobre) return
+      sobre = el; if (el) sonaPeca(el)
+    })
+    intro.addEventListener("pointerleave", () => { sobre = null })
     if ("IntersectionObserver" in window) new IntersectionObserver(([x]) => intro.classList.toggle("lluny", !x.isIntersecting)).observe(intro)
   }
 
