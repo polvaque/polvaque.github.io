@@ -247,6 +247,47 @@
     T.forEach((c, i) => c.addEventListener("click", () => { if (c.classList.contains("obert") || String(getSelection())) return; so("tic"); obre(i) }))
   })
 
+  // El cosit de la cartera: fil daurat dibuixat puntada a puntada (forat, ombra, caps retorçats, filaments i brillantor segons d'on ve la llum, de dalt a l'esquerra). Sense JavaScript hi ha una línia de punts
+  const cus = (el, { marge, sota = 0, dalt }) => {
+    const w = el.clientWidth, h = el.clientHeight - sota, D = Math.min(3, Math.max(2, devicePixelRatio || 1)); if (!w || h < 40) return
+    const G = marge < 10 ? 3.200 : 3.900, LL = G * 3.300, FORAT = G * 1.500, m = marge, R = 32 - m, t = el.querySelector(".fil") || el.appendChild(document.createElement("canvas")), c = t.getContext("2d")
+    t.className = "fil"; t.width = w * D; t.height = h * D; t.style.cssText = `width:${w}px;height:${h}px`
+    let llavor = 7; const at = () => (llavor = llavor * 16807 % 2147483647) / 2147483647
+    // el recorregut: a la butxaca, la U dels costats i la línia de dalt, que comparteixen el forat de les cantonades; al darrere, la U cap per avall, que s'amaga sota la butxaca. Així sempre és simètric
+    const H = el.clientHeight; for (const d of dalt ? [`M${m} ${H - R}V${m + R}A${R} ${R} 0 0 1 ${m + R} ${m}H${w - m - R}A${R} ${R} 0 0 1 ${w - m} ${m + R}V${H - R}`] : [`M${m} ${m}V${H - m - R}A${R} ${R} 0 0 0 ${m + R} ${H - m}H${w - m - R}A${R} ${R} 0 0 0 ${w - m} ${H - m - R}V${m}`, `M${m} ${m}H${w - m}`]) {
+    const p = document.createElementNS("http://www.w3.org/2000/svg", "path"); p.setAttribute("d", d)
+    const tot = p.getTotalLength(), N = Math.round(tot / (LL + FORAT)), pas = tot / N, L = pas - FORAT
+    for (let i = 0; i < N; i++) {
+      const s = (i + .5 + (i && i < N - 1 ? (at() - .5) * .16 : 0)) * pas, q = p.getPointAtLength(s); if (q.y > h + LL) continue
+      const a = p.getPointAtLength(s - L / 2), b = p.getPointAtLength(s + L / 2), ang = Math.atan2(b.y - a.y, b.x - a.x) + .05 + (at() - .5) * .22, l = L * (.8 + at() * .3), g = G * (.84 + at() * .3), fora = (at() - .5) * G * .42 // a mà no n'hi ha dues d'iguals: llargada, gruix, inclinació i lloc
+      const nx = -Math.sin(ang), ny = Math.cos(ang), llum = nx * -.5 + ny * -.866 // cap on mira el costat del fil
+      c.setTransform(D, 0, 0, D, (q.x + nx * fora) * D, (q.y + ny * fora) * D); c.rotate(ang)
+      // la pell enfonsada i els dos forats
+      for (const [k, o] of [[1.350, .1], [1.100, .14]]) { c.fillStyle = `rgb(10 5 2/${o})`; c.beginPath(); c.ellipse(0, 0, l / 2 + g * .3 * k, g * .62 * k, 0, 0, 7); c.fill() }
+      for (const k of [-1, 1]) { c.fillStyle = "rgb(12 6 3/.72)"; c.beginPath(); c.ellipse(k * (l / 2 + g * .02), 0, g * .3, g * .36, 0, 0, 7); c.fill() }
+      const cos = () => { const x = l / 2, y = g / 2; c.beginPath(); c.moveTo(-x, 0); c.bezierCurveTo(-x, -y * .8, -x + g * .35, -y, -x + g * .85, -y); c.lineTo(x - g * .85, -y); c.bezierCurveTo(x - g * .35, -y, x, -y * .8, x, 0); c.bezierCurveTo(x, y * .8, x - g * .35, y, x - g * .85, y); c.lineTo(-x + g * .85, y); c.bezierCurveTo(-x + g * .35, y, -x, y * .8, -x, 0) }
+      // l'ombra que fa el fil, sempre cap avall a la dreta
+      c.save(); c.shadowColor = "rgb(0 0 0/.75)"; c.shadowBlur = g * .55 * D; c.shadowOffsetX = g * .16 * D; c.shadowOffsetY = g * .34 * D; c.fillStyle = "#8a5a22"; cos(); c.fill(); c.restore()
+      c.save(); cos(); c.clip()
+      // el volum del fil
+      const v = c.createLinearGradient(0, -g / 2, 0, g / 2), brill = .5 + llum * .24; v.addColorStop(0, llum < 0 ? "#b27a30" : "#6b4215"); v.addColorStop(Math.max(.08, brill - .2), "#dba74f"); v.addColorStop(brill, "#f8dc9a"); v.addColorStop(Math.min(.92, brill + .22), "#cf9540"); v.addColorStop(1, llum < 0 ? "#6b4215" : "#b27a30"); c.fillStyle = v; c.fillRect(-l, -g, l * 2, g * 2)
+      // tres caps retorçats: el solc fosc, la llum al llom i els filaments de cada cap
+      const cap = g * .66, inc = g * .62, tira = (x, gruix, color) => { c.strokeStyle = color; c.lineWidth = gruix; c.beginPath(); c.moveTo(x - inc, g * .56); c.bezierCurveTo(x - inc * .35, g * .34, x + inc * .35, -g * .34, x + inc, -g * .56); c.stroke() }
+      for (let x = -l / 2 - g + at() * cap; x < l / 2 + g; x += cap) {
+        for (let k = 1; k < 6; k++) tira(x + cap * (k / 6) + (at() - .5) * .25, g * .045, at() > .5 ? `rgb(255 240 200/${.2 + at() * .4})` : `rgb(96 56 14/${.16 + at() * .3})`)
+        tira(x + cap * .4, g * .13, "rgb(255 236 186/.34)"); tira(x + g * .07, g * .1, "rgb(120 74 24/.5)"); tira(x, g * .1, "rgb(58 32 8/.82)")
+      }
+      // als caps el fil s'enfonsa a la pell
+      const f = c.createLinearGradient(-l / 2, 0, l / 2, 0); f.addColorStop(0, "rgb(30 14 3/.8)"); f.addColorStop(.13, "rgb(30 14 3/.12)"); f.addColorStop(.24, "rgb(30 14 3/0)"); f.addColorStop(.76, "rgb(30 14 3/0)"); f.addColorStop(.87, "rgb(30 14 3/.12)"); f.addColorStop(1, "rgb(30 14 3/.8)"); c.fillStyle = f; c.fillRect(-l, -g, l * 2, g * 2); c.restore()
+      // algun pèl solt
+      if (at() > .62) { const x = (at() - .5) * l * .6, k = at() > .5 ? 1 : -1; c.strokeStyle = "rgb(240 205 140/.55)"; c.lineWidth = g * .05; c.beginPath(); c.moveTo(x, k * g * .42); c.quadraticCurveTo(x + g * .4, k * g * .72, x + g * (.7 + at() * .4), k * g * .62); c.stroke() }
+    } }
+  }
+  $("[data-cartera]").forEach((k) => {
+    const but = k.querySelector(".butxaca"), pell = k.querySelector(".pell"), tot = () => { const m = parseFloat(getComputedStyle(k).getPropertyValue("--marge")) / 2; cus(but, { marge: m }); cus(pell, { marge: m, sota: but.offsetHeight - 12, dalt: true }) }
+    if ("ResizeObserver" in window) new ResizeObserver(tot).observe(k); else tot()
+  })
+
   // Eines: el zoom del Dock. El Dock no s'allarga mai (en Pol, 28-12-2026): el que creix la icona que mires surt dels espais i d'encongir una mica les de lluny. Es busca quin punt del Dock en repòs correspon al ratolí, i així la icona no se n'escapa
   $("[data-dock]").forEach((k) => {
     const L = [...k.querySelectorAll("li")], A = L.filter((l) => l.dataset.nom), nom = k.querySelector(".nom-d"), MAX = 1.75, ABAST = 2.200, ESPAI = .55
