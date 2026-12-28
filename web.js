@@ -247,6 +247,41 @@
     T.forEach((c, i) => c.addEventListener("click", () => { if (c.classList.contains("obert") || String(getSelection())) return; so("tic"); obre(i) }))
   })
 
+  // Experiència: la llum del vidre es mou a poc a poc en baixar la pàgina i, molt poc, amb el ratolí
+  $("[data-vidre]").forEach((v) => {
+    if (calma.matches) return
+    let espera = 0, ratoli = 0
+    const llum = () => { espera = 0; const r = v.getBoundingClientRect(); if (r.bottom < -80 || r.top > innerHeight + 80) return; v.style.setProperty("--rx", `${((r.top + r.height / 2) / innerHeight - .5) * r.width * -.5 + ratoli * r.width * .07 | 0}px`) }, demana = () => { espera ||= requestAnimationFrame(llum) }
+    addEventListener("scroll", demana, { passive: true }); addEventListener("resize", demana); demana()
+    v.addEventListener("pointermove", (e) => { if (e.pointerType !== "mouse") return; const r = v.getBoundingClientRect(); ratoli = (e.clientX - r.left) / r.width * 2 - 1; demana() }); v.addEventListener("pointerleave", () => { ratoli = 0; demana() })
+  })
+
+  // Formació: el bolígraf s'agafa i es mou on es vulgui; en deixar-lo anar, una molla el torna al seu lloc (en Pol, 28-12-2026). A lloc no té cap desplaçament, i així es veu nítid
+  $("[data-boli]").forEach((b) => {
+    const nansa = b.querySelector("i"); let x = 0, y = 0, vx = 0, vy = 0, raf = 0, ma = null
+    const posa = () => { const k = devicePixelRatio || 1; b.style.translate = x || y ? `${Math.round(x * k) / k}px ${Math.round(y * k) / k}px` : "" }
+    const torna = () => {
+      const lluny = Math.hypot(x, y) > 12; let abans = performance.now(), sonat = !lluny
+      if (calma.matches) { x = y = vx = vy = 0; b.classList.remove("agafat"); return posa() }
+      const W = 15, Z = .58, pas = (t) => {
+        let dt = Math.min(.05, (t - abans) / 1000); abans = t
+        for (; dt > 0; dt -= .004) { const h = Math.min(.004, dt); vx += (-W * W * x - 2 * Z * W * vx) * h; vy += (-W * W * y - 2 * Z * W * vy) * h; x += vx * h; y += vy * h }
+        if (!sonat && Math.hypot(x, y) < 6) { sonat = true; so("tic") }
+        if (Math.hypot(x, y) < .4 && Math.hypot(vx, vy) < 10) { x = y = vx = vy = 0; b.classList.remove("agafat"); return posa() }
+        posa(); raf = requestAnimationFrame(pas)
+      }
+      raf = requestAnimationFrame(pas)
+    }
+    nansa.addEventListener("pointerdown", (e) => { if (e.button || ma) return; e.preventDefault(); cancelAnimationFrame(raf); ma = { id: e.pointerId, dx: e.clientX - x, dy: e.clientY - y, sy: scrollY, r: [[e.timeStamp, x, y]] }; nansa.setPointerCapture(e.pointerId); b.classList.add("agafat") })
+    nansa.addEventListener("pointermove", (e) => { if (e.pointerId !== ma?.id) return; x = e.clientX - ma.dx; y = e.clientY - ma.dy + scrollY - ma.sy; ma.r.push([e.timeStamp, x, y]); if (ma.r.length > 30) ma.r.shift(); posa() })
+    const deixa = (e) => {
+      if (e.pointerId !== ma?.id) return
+      const r = ma.r.filter(([t]) => e.timeStamp - t < 80), d = r.length > 1 ? Math.max(16, e.timeStamp - r[0][0]) / 1000 : 0, v = (k) => d ? Math.max(-2600, Math.min(2600, (r.at(-1)[k] - r[0][k]) / d)) : 0
+      vx = v(1); vy = v(2); ma = null; torna()
+    }
+    for (const n of ["pointerup", "pointercancel", "lostpointercapture"]) nansa.addEventListener(n, deixa)
+  })
+
   // El cosit de la cartera: fil daurat dibuixat puntada a puntada (forat, ombra, caps retorçats, filaments i brillantor segons d'on ve la llum, de dalt a l'esquerra). Sense JavaScript hi ha una línia de punts
   const cus = (el, { marge, sota = 0, dalt }) => {
     const w = el.clientWidth, h = el.clientHeight - sota, D = Math.min(3, Math.max(2, devicePixelRatio || 1)); if (!w || h < 40) return
