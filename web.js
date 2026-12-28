@@ -181,7 +181,7 @@
   })
   let sota = null
   document.addEventListener("pointerover", (e) => {
-    const el = e.pointerType === "mouse" ? e.target.closest?.(".xarxes a,.toggle>a,.toggle>button,.llengues button,.fet,.app-d,.serveis li,.dalt,.tanca,.boto,.enllac") : null
+    const el = e.pointerType === "mouse" ? e.target.closest?.(".xarxes a,.toggle>a,.toggle>button,.targ:not(.obert),.app-d,.serveis li,.dalt,.tanca,.boto,.enllac") : null
     if (el && el !== sota) so("tic"); sota = el
   })
 
@@ -240,17 +240,11 @@
     if (quiet || calma.matches || !("IntersectionObserver" in window)) return fet()
     const o = new IntersectionObserver((l) => { if (l.some((x) => x.isIntersecting)) { o.disconnect(); setTimeout(fes, 380) } }, { threshold: Math.min(part, innerHeight * .5 / Math.max(1, el.offsetHeight)) }); o.observe(el)
   }
-  // Pestanyes: s'ensenya la que mires; també amb el teclat (carpeta de propostes/experiencia.mjs)
-  $("[data-pestanyes]").forEach((o) => {
-    const B = [...o.querySelectorAll("[role=tab]")], P = [...o.querySelectorAll(".plafo")]
-    const obre = (i) => B.forEach((b, k) => { b.setAttribute("aria-selected", k === i); b.tabIndex = k === i ? 0 : -1; P[k].classList.toggle("obert", k === i) })
-    B.forEach((b, i) => { b.addEventListener("pointerenter", (e) => e.pointerType === "mouse" && obre(i)); b.addEventListener("click", () => obre(i))
-      b.addEventListener("keydown", (e) => { const n = { ArrowRight: i + 1, ArrowDown: i + 1, ArrowLeft: i - 1, ArrowUp: i - 1, Home: 0, End: B.length - 1 }[e.key]; if (n === undefined) return; e.preventDefault(); const k = (n + B.length) % B.length; obre(k); B[k].focus() }) })
-  })
-  // Què faig: les marques es fan soles, una darrere l'altra; després es poden clicar
-  $("[data-llista]").forEach((ul) => {
-    const F = [...ul.children], tot = () => F.forEach((l) => l.classList.add("ok")); enVeure(ul, () => F.forEach((l, i) => setTimeout(() => l.classList.add("ok"), i * 300)), tot)
-    F.forEach((l) => l.addEventListener("click", () => { if (String(getSelection())) return; l.classList.toggle("ok"); so("tic") }))
+  // Què ofereixo: les targetes surten de la cartera en arribar-hi; després, la que es toca s'obre i tapa les altres
+  $("[data-cartera]").forEach((k) => {
+    const T = [...k.querySelectorAll(".targ")], obre = (s) => T.forEach((c, i) => { c.classList.toggle("obert", i === s); c.style.setProperty("--baixa", +(i > s)); c.querySelector("button").setAttribute("aria-expanded", i === s) })
+    k.classList.add("tancada"); enVeure(k, () => setTimeout(() => { k.classList.add("surt"); k.classList.remove("tancada"); setTimeout(() => k.classList.remove("surt"), 1300) }, 300), () => k.classList.remove("tancada"), .3)
+    T.forEach((c, i) => c.addEventListener("click", () => { if (c.classList.contains("obert") || String(getSelection())) return; so("tic"); obre(i) }))
   })
 
   // Eines: el zoom del Dock. El Dock no s'allarga mai (en Pol, 28-12-2026): el que creix la icona que mires surt dels espais i d'encongir una mica les de lluny. Es busca quin punt del Dock en repòs correspon al ratolí, i així la icona no se n'escapa
