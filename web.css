@@ -24,6 +24,7 @@
 :root[data-tema=fosc]{--fons:#121113;--sup:#1f1e21;--text:#f2f1f3;--llarg:#adabb0;--suau:#98969c;--linia:#2b2a2e;--quadre:rgb(255 255 255/.036);--gra:.08;--boto:#f2f2f2;--boto-t:#141414;--past:#3b3b3b;--sub:#555;color-scheme:dark}
 @supports (transition-timing-function:linear(0,1)){:root{--molla:linear(0,.12 4%,.29 8%,.44 12%,.56 16%,.67 21.3%,.75 26.7%,.84 34.7%,.9 42.7%,.945 50.7%,.97 60%,.99 76%,1)}}
 
+@font-face{font-family:"JetBrains Mono T";src:url(fonts/jetbrains-mono-extrabold.woff) format("woff");font-weight:800;font-display:swap} /* només majúscules, números i signes: eines/retalla-lletra.py */
 @font-face{font-family:"Geist Mono";src:url(fonts/geist-mono-latin.woff2) format("woff2");font-weight:100 900;font-display:swap}
 *{box-sizing:border-box;margin:0;padding:0}
 html.quiet,html.quiet body{overflow-anchor:none}
@@ -221,6 +222,33 @@ img{display:block;max-width:100%}h1,h2,h3{font-size:inherit;font-weight:500;colo
 .eines{margin-top:12px;display:grid;grid-template:repeat(6,auto)/1fr 1fr;grid-auto-flow:column;column-gap:44px}.eina{position:relative;padding:8px 14px;margin-inline:-14px;border-radius:12px;font-size:19px;line-height:1.4;letter-spacing:-.035em;font-weight:600;transition:background-color .25s}.eina .quan{margin-left:auto;font-size:16px}
 .apaga>li,.files>li{transition:opacity .35s var(--surt),filter .35s var(--surt)}
 
+
+/* Tecla gegant del final (en Pol, 28-12-2026, a partir d'una foto seva): tecla mat, una mica inclinada, sobre una base clara amb gruix. En passar-hi baixa a mitges (en clicar, fins al fons), i surt una llum verda de l'escletxa que passa per sobre de la base i gairebé la tapa, tenyeix la tecla i encén el text i el voltant, amb números que corren en onades (.t-ones, estils/web.js). Tot són capes que només canvien d'opacitat i de lloc */
+.crida{margin-top:112px;position:relative}.t-ones{position:absolute;z-index:-1;pointer-events:none}
+.tecla{--h:204px;--alt:18px;--dalt:10px;--vora:20px;--baix:25px;--v:63 227 135;position:relative;display:block;height:var(--h);border-radius:99px;rotate:3deg;-webkit-tap-highlight-color:transparent;user-select:none}.tecla:focus-visible{outline-offset:10px;border-radius:99px}
+.tecla span{position:absolute;display:block}.t-halo,.t-pou{inset:0;border-radius:inherit}
+.tecla::before{content:"";position:absolute;inset:0;border-radius:inherit;box-shadow:0 3px 4px rgb(40 36 28/.2),0 34px 54px -20px rgb(40 36 28/.34);transition:opacity .4s}.tecla.on::before{opacity:0}[data-tema=fosc] .tecla::before{box-shadow:0 3px 5px rgb(0 0 0/.5),0 30px 50px -18px rgb(0 0 0/.7)}
+.t-halo{pointer-events:none;opacity:0;isolation:isolate}
+.t-halo::after{content:"";position:absolute;inset:calc(var(--dalt) + var(--alt)*.5) var(--vora) var(--baix);border-radius:99px;background:#eafff2;box-shadow:0 0 3px 2px #eafff2,0 1px 11px 5px #a8ffcd,0 2px 30px 17px rgb(78 242 150/.82),0 4px 56px 32px rgb(var(--v)/.55),0 8px 120px 44px rgb(var(--v)/.42),0 12px 240px 64px rgb(var(--v)/.28)}
+.t-halo::before{content:"";position:absolute;z-index:1;inset:-200px -200px -50px;background:url(imatges/gra.webp) 0 0/120px;opacity:.08;--m:radial-gradient(50% 270px at 50% calc(100% - 148px),#000 45%,transparent);-webkit-mask:var(--m);mask:var(--m) intersect,linear-gradient(#000 calc(100% - 90px),transparent)} /* per baix no pot passar del peu: allargaria la pàgina */
+/* La base: una placa clara, amb el cantell de sota més fosc i l'ombra que hi fa la tecla */
+.t-pou{overflow:hidden;background:linear-gradient(#dedede,#d3d3d3 45%,#bdbdbd);box-shadow:inset 0 1px 1px rgb(255 255 255/.7),inset 0 -5px 0 #a9a9a9,inset 0 -6.5px 1px rgb(255 255 255/.5),inset 0 0 0 1px rgb(0 0 0/.06)}
+[data-tema=fosc] .t-pou{background:linear-gradient(#5a5a5d,#4b4b4e 45%,#3a3a3d);box-shadow:inset 0 1px 1px rgb(255 255 255/.22),inset 0 -5px 0 #29292b,inset 0 -6.5px 1px rgb(255 255 255/.12)}
+.t-pou::before,.t-pou::after{content:"";position:absolute;border-radius:99px}.t-pou::before{inset:34px 19px 13px;background:#000;opacity:.7;filter:blur(6px)}
+.t-pou::after{inset:0;opacity:0;background:rgb(110 248 170/.42)}[data-tema=fosc] .t-pou::after{background:rgb(16 62 37/.66)}
+/* Premuda, la tecla queda al mig de la base; apagada, puja --alt i s'hi veu la paret. Es retalla només de sota */
+.t-dins{inset:calc(var(--dalt) + var(--alt)) var(--vora) var(--baix);--r:calc((var(--h) - var(--dalt) - var(--alt) - var(--baix))/2);clip-path:inset(-60px -3px 0 round 0 0 calc(var(--r) + 3px) calc(var(--r) + 3px))}
+.t-cos{inset:0;border-radius:99px;translate:0 calc(var(--alt)*-1);transition:translate .38s cubic-bezier(.3,1.5,.5,1)}
+.t-cos::before{content:"";position:absolute;inset:0 0 calc(var(--alt)*-1 + 6px);border-radius:99px;background:#1b1b1c;box-shadow:0 0 0 1.5px #050505,0 6px 0 #050505;transition:opacity .12s,background .3s,box-shadow .3s}.tecla.on .t-cos::before{background:#0a2014;box-shadow:0 0 0 1.5px #06140c,0 6px 0 #0c2a19}.tecla:active .t-halo::after,.tecla.clic .t-halo::after{top:calc(var(--dalt) + var(--alt))}.tecla:active .t-cos::before,.tecla.clic .t-cos::before{opacity:0;transition-delay:.05s}
+.t-cara{inset:0;z-index:1;border-radius:99px;overflow:hidden;background:linear-gradient(#363637,#2f2f30 45%,#262627);box-shadow:inset 0 -1.5px 0 rgb(255 255 255/.13),inset 0 5px 9px -4px rgb(0 0 0/.35)}
+.t-cara::after{content:"";position:absolute;inset:0;border-radius:99px;opacity:0;background:radial-gradient(60% 90% at 50% 108%,rgb(var(--v)/.2),transparent 80%),linear-gradient(#123421,#0f2c1c 55%,#0b2115);box-shadow:inset 0 -2px 4px rgb(130 255 180/.5),inset 0 0 20px rgb(var(--v)/.24)}
+.tecla .t-text{inset:0;z-index:2;display:grid;place-items:center;font:600 clamp(20px,7.3vw,60px)/1 "Open Runde",system-ui,sans-serif;letter-spacing:-.03em;white-space:nowrap;color:#ececec}
+.t-text::after{content:attr(data-t);position:absolute;inset:0;display:grid;place-items:center;opacity:0;color:#62f5a0;filter:url(#forat)} /* encès, el text sembla una mica enfonsat: ombra per dins i res de resplendor cap a fora (el filtre és a construeix.mjs) */
+.t-text{transition:color .4s}.tecla.on .t-text{color:transparent;transition:color .2s .08s}
+.t-halo,.t-pou::after,.t-cara::after,.t-text::after{transition:opacity .5s ease-out}
+.tecla.on .t-cos{translate:0 calc(var(--alt)*-.5);transition:translate .16s cubic-bezier(.3,0,.2,1)}.tecla:active .t-cos,.tecla.clic .t-cos{translate:0 0;transition:translate .09s cubic-bezier(.3,0,.2,1)}
+.tecla.on .t-halo,.tecla.on .t-pou::after,.tecla.on .t-cara::after,.tecla.on .t-text::after{opacity:1;transition:none;animation:t-encen .3s .06s ease-out backwards}@keyframes t-encen{0%{opacity:0}}
+@media(max-width:600px){.crida{margin-top:80px}.t-text::after{filter:url(#forat-p)}.tecla{--h:128px;--alt:13px;--dalt:7px;--vora:13px;--baix:17px}.t-pou::before{inset:22px 12px 9px;filter:blur(4px)}.t-halo::after{box-shadow:0 0 3px 1px #eafff2,0 1px 8px 3px #a8ffcd,0 2px 20px 11px rgb(78 242 150/.82),0 3px 38px 20px rgb(var(--v)/.52),0 6px 84px 26px rgb(var(--v)/.38),0 8px 160px 36px rgb(var(--v)/.24)}}
 
 .peu{margin-top:88px;display:flex;align-items:center;gap:22px;font-size:15px;color:var(--suau);position:relative;z-index:3}.peu>:last-child{margin-left:auto}
 .lloc{position:relative}.lloc button{display:flex;align-items:center;gap:6px;padding:10px 0;margin:-10px 0;transition:color .2s}.lloc button>span{opacity:.6}.lloc time,.h-ara{font-variant-numeric:tabular-nums}

@@ -111,6 +111,8 @@
     tic: () => { const f = 1450 * (.97 + Math.random() * .06); to(f, f * .93, .022, .04) },
     fosc: () => to(784, 392, .17, .1), clar: () => to(392, 784, .17, .1),
     obre: () => { to(587, 587, .07); to(880, 880, .1, .1, "sine", .07) }, tanca: () => { to(880, 880, .07); to(587, 587, .1, .1, "sine", .07) },
+    tecla: () => { material([[.004, .8]], { greu: 90, agut: 800, mor: .02, pes: 1.6, sec: .16, rebots: 0 }) }, // s'enfonsa: un cop sord i curt, res de clics (en Pol el volia menys «tech»)
+    solta: () => { material([[0, .3]], { greu: 130, agut: 1100, mor: .014, pes: .8, sec: .16, rebots: 0 }) },
     fletxa: () => to(460, 690, .06, .07, "triangle"),
   }
   // El so de cada paraula de la presentació, i un de sol per a totes les icones d'IA (en Pol, 28-12-2026; les altres versions són a propostes/sons): només en passar-hi el ratolí. Els temps van amb el gest de cada dibuix (GESTOS)
@@ -653,4 +655,72 @@
     addEventListener("keydown", (e) => e.key === "Escape" && obre(false)); addEventListener("pointerdown", (e) => !d.contains(e.target) && obre(false)); d.addEventListener("focusout", (e) => !d.contains(e.relatedTarget) && !d.matches(":hover") && obre(false))
   })
   $("[data-dalt]").forEach((b) => b.addEventListener("click", () => scrollTo({ top: 0, behavior: calma.matches ? "instant" : "smooth" })))
+
+  // Tecla gegant del final: en passar-hi s'enfonsa i s'encén amb una llum suau, i pel voltant corren números verds mig borrosos, moguts per onades com les d'una pedra a l'aigua.
+  // Cada onada surt del contorn de la tecla o del punt on hi ha el ratolí. Allà on hi ha la cresta els números es veuen, s'enfoquen i es desplacen; a la vall, desapareixen
+  let ux = -1, uy = -1; addEventListener("pointermove", (e) => { ux = e.clientX; uy = e.clientY }, { passive: true })
+  $("[data-tecla]").forEach((el) => {
+    const fora = el.parentElement.querySelector(".t-ones"), g = fora.getContext("2d"), LL = "01010123456789<>/{}=+", NB = 4, COSTAT = 44
+    let on = false, f = 0, D = 1, w = 0, h = 0, S = 24, C = [], ones = [], B = {}, T = {}, seguent = 0, mx = 0, my = 0, obrint = 0, mesurat = false
+    // Els números ja borrosos, de quatre graus, es preparen un sol cop. El color es posa al final, a tots alhora
+    const lletres = () => T[D] ||= [...LL].map((c) => Array.from({ length: NB }, (_, b) => {
+      const k = document.createElement("canvas"), m = COSTAT * D; k.width = k.height = m; const q = k.getContext("2d"); q.font = `800 ${S * .74 * D}px "JetBrains Mono T", monospace`; q.textAlign = "center"; q.textBaseline = "middle"
+      q.shadowColor = "#000"; q.shadowBlur = [2.2, 5, 9, 14][b] * D; q.shadowOffsetX = 2000; q.fillText(c, m / 2 - 2000, m / 2); if (!b) q.fillText(c, m / 2 - 2000, m / 2); return k }))
+    const mida = () => {
+      // amb offset*: en carregar, la tecla i el peu encara entren des de baix i les mides sortirien corregudes
+      const p = el.parentElement.getBoundingClientRect(), q = { left: p.left + el.offsetLeft, width: el.offsetWidth, height: el.offsetHeight, bottom: p.top + el.offsetTop + el.offsetHeight }, dalt = Math.min(400, p.top + scrollY), baix = Math.max(0, document.body.getBoundingClientRect().bottom - q.bottom - 1)
+      D = Math.min(2, devicePixelRatio || 1); S = innerWidth < 700 ? 20 : 24; w = arrel.clientWidth; h = dalt + q.height + baix; T = {}
+      fora.style.cssText = `left:${-p.left}px;top:${-dalt}px;width:${w}px;height:${h}px`; fora.width = w * D; fora.height = h * D
+      B = { x: q.left + q.width / 2, y: dalt + q.height / 2, r: q.height / 2, l: q.width / 2 - q.height / 2 }; C = []
+      const gir = parseFloat(getComputedStyle(el).rotate) * Math.PI / 180 || 0, co = Math.cos(gir), si = Math.sin(gir) // la tecla està inclinada: les onades surten del seu contorn
+      const textos = $(".eines li, .peu > *").map((n) => n.getBoundingClientRect()).map((c) => [c.left - 12, c.top - p.top + dalt - 12, c.right + 12, c.bottom - p.top + dalt + 12])
+      const lliure = (x, y) => textos.reduce((m, [a, b, c, d]) => Math.min(m, .1 + .9 * Math.min(1, Math.hypot(Math.max(a - x, 0, x - c), Math.max(b - y, 0, y - d)) / 26)), 1)
+      for (let fy = S / 2; fy < h; fy += S) for (let fx = (w % S) / 2; fx < w + S; fx += S) {
+        const x = fx + rnd(-.42, .42) * S, y = fy + rnd(-.42, .42) * S
+        const lx = (x - B.x) * co + (y - B.y) * si, ly = (y - B.y) * co - (x - B.x) * si, px = Math.max(Math.abs(lx) - B.l, 0), v = Math.hypot(px, ly) || 1, d = v - B.r, nx = Math.sign(lx) * px / v, ny = ly / v, sx = nx * co - ny * si, sy = nx * si + ny * co
+        const net = d > 6 ? Math.min(1, y / 130) * lliure(x, y) : 0
+        if (net) C.push({ x, y, d, sx, sy, net, c: Math.random() * LL.length | 0, viu: 0, a: rnd(.55, 1) }) }
+    }
+    // Una onada: un front suau i, al darrere, dues o tres crestes que es van apagant
+    const llanca = (quan, A, x, y, L = 84, V = 250) => { if (ones.length > 13) ones.shift(); ones.push({ t: quan, A, x, y, L, V, contorn: x === undefined }) }
+    const pinta = (t) => {
+      g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, fora.width, fora.height)
+      const vives = ones.filter((o) => t > o.t), Q = lletres()
+      for (const p of C) {
+        let H = 0, X = 0, Y = 0
+        for (const o of vives) {
+          let d, ax, ay; if (o.contorn) { d = p.d; ax = p.sx; ay = p.sy } else { const x = p.x - o.x, y = p.y - o.y; d = Math.hypot(x, y); ax = d ? x / d : 0; ay = d ? y / d : 0 }
+          const e = d - (t - o.t) / 1000 * o.V; if (e > 60 || e < -o.L * 3.4) continue
+          const v = o.A * Math.exp(-d / (B.r * 3.4)) * Math.exp(e > 0 ? -((e / 26) ** 2) : -((e / (o.L * 1.5)) ** 2)) * Math.cos(e / o.L * 6.283); H += v; X += ax * v; Y += ay * v }
+        if (H < .035) { p.viu = 0; continue }
+        if (!p.viu) { p.viu = 1; p.c = Math.random() * LL.length | 0 } // cada cresta en porta un de nou
+        const k = Math.min(1, H * 1.25), b = k > .8 ? 0 : k > .5 ? 1 : k > .24 ? 2 : 3, z = COSTAT * (.86 + .34 * k), x = p.x + X * 24, y = p.y + Y * 24
+        g.globalAlpha = Math.min(1, k * 1.15) * p.net * p.a * .27; g.drawImage(Q[p.c][b], (x - z / 2) * D, (y - z / 2) * D, z * D, z * D) }
+      g.globalAlpha = 1; g.globalCompositeOperation = "source-in"; g.fillStyle = arrel.dataset.tema === "fosc" ? "#5cf59f" : "#0a9a4c"; g.fillRect(0, 0, fora.width, fora.height); g.globalCompositeOperation = "source-over"
+    }
+    const volta = (t) => {
+      ones = ones.filter((o) => (t - o.t) / 1000 * o.V < B.r * 3.4 * 4.2)
+      if (on && t > seguent) { llanca(t, .5); seguent = t + 1500 } // mentre hi ets, l'aigua no es queda mai quieta
+      pinta(t); f = on || ones.length ? requestAnimationFrame(volta) : 0
+    }
+    const lloc = (e) => { const c = fora.getBoundingClientRect(); return [e.clientX - c.left, e.clientY - c.top] }
+    const corre = () => { if (!f) f = requestAnimationFrame(volta) }
+    const encen = (si, e) => {
+      if (si === on) return; on = si; el.classList.toggle("on", si)
+      if (si && !calma.matches) { if (!mesurat) { mesurat = true; mida() } const t = performance.now(); llanca(t + 50, 1); llanca(t + 330, .6); if (e) { [mx, my] = lloc(e); llanca(t, .8, mx, my) } seguent = t + 1700; corre() }
+      if (e && (e.clientX !== ux || e.clientY !== uy)) so(si ? "tecla" : "solta") // si és la pàgina que baixa, s'encén però no sona
+    }
+    el.addEventListener("pointerenter", (e) => { if (e.pointerType === "mouse") encen(true, e) }); el.addEventListener("pointerleave", (e) => { if (e.pointerType === "mouse") encen(false, e) })
+    el.addEventListener("pointermove", (e) => { if (e.pointerType !== "mouse" || calma.matches || !on) return; const [x, y] = lloc(e); if (Math.hypot(x - mx, y - my) > 90) { mx = x; my = y; llanca(performance.now(), .45, x, y, 64) } })
+    // En clicar cau la pedra: es deixa veure mig segon i llavors s'obre el calendari
+    el.addEventListener("click", (e) => {
+      if (calma.matches || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return
+      e.preventDefault(); if (obrint) return; el.classList.add("clic"); const t = performance.now(), [x, y] = e.detail ? lloc(e) : [B.x, B.y]; llanca(t, 1.5, x, y, 104, 520); llanca(t + 110, 1.2, undefined, undefined, 96, 420); llanca(t + 260, .8, x, y, 84, 380); corre()
+      obrint = setTimeout(() => { obrint = 0; el.classList.remove("clic"); const n = open(el.href, "_blank"); if (n) n.opener = null; else location.href = el.href }, 520)
+    })
+    el.addEventListener("focus", () => { if (el.matches(":focus-visible")) encen(true) }); el.addEventListener("blur", () => encen(false))
+    // sense ratolí (mòbil): s'encén sola quan arriba al mig de la pantalla
+    if (matchMedia("(hover:none)").matches) new IntersectionObserver(([x]) => encen(x.isIntersecting), { rootMargin: "-25% 0px -22% 0px", threshold: .6 }).observe(el)
+    const R = new ResizeObserver(mida); R.observe(el); R.observe(document.body); document.fonts?.load('800 18px "JetBrains Mono T"').then(mida).catch(() => {})
+  })
 })()
