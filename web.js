@@ -662,6 +662,15 @@
     videos.forEach((v) => aprop.observe(v)); videos.forEach((v) => miraV.observe(v)); calma.addEventListener("change", () => videos.forEach((v) => { if (calma.matches) { v.poster = v.dataset.video; v.load() } posa(v) }))
   }
 
+  // Galeria d'un projecte: les peces entren quan el quadre es veu, i la paret de pantalles només es mou mentre és a la vista
+  const quadres = $("[data-g]")
+  if (quadres.length) {
+    if (quiet || calma.matches || !("IntersectionObserver" in window)) quadres.forEach((q) => q.classList.add("vist"))
+    else { const o = new IntersectionObserver((l) => l.forEach((x) => { if (x.isIntersecting) { o.unobserve(x.target); x.target.classList.add("vist") } }), { threshold: .25 }); quadres.forEach((q) => o.observe(q)) }
+    if ("IntersectionObserver" in window) { const c = new IntersectionObserver((l) => l.forEach((x) => x.target.classList.toggle("corre", x.isIntersecting))); const a = new IntersectionObserver((l) => l.forEach((x) => { if (x.isIntersecting) { a.unobserve(x.target); $("img", x.target).forEach((i) => { i.loading = "eager" }) } }), { rootMargin: "900px" }) // les pantalles que encara són lluny també han d'estar a punt quan arribin
+      quadres.filter((q) => q.matches(".g-paret")).forEach((q) => { c.observe(q); a.observe(q) }) }
+  }
+
   // Tira de projectes
   const tira = document.querySelector("[data-tira]")
   if (tira) {
