@@ -243,46 +243,178 @@
     if ("IntersectionObserver" in window) new IntersectionObserver(([x]) => intro.classList.toggle("lluny", !x.isIntersecting)).observe(intro)
   }
 
-  // Cintes de color. El navegador fa la vora dels traços grossos amb la targeta gràfica i surt esglaonada: es copien a una tela, on surt fina.
+  // Cintes dels marges (en Pol, 28-12-2026): a l'esquerra, codi (files de números que corren per dins de la corba); a la dreta, pintura (una pinzellada amb regalims, taques i gotes).
+  // El traç de l'SVG marca el camí i es veu si no hi ha JavaScript; aquí es pinta cada cinta en una tela.
   // Les de l'entrada es dibuixen soles; les de mitja pàgina, segons es baixa, d'anada i de tornada i amb una mica d'inèrcia
-  const cintes = $("[data-cintes] .cinta").map((svg) => ({ svg, trac: svg.firstElementChild, entra: !!svg.closest(".entra"), p: calma.matches ? 1 : 0, meta: calma.matches ? 1 : 0 }))
+  const cintes = $("[data-cintes] .cinta").map((svg, n) => ({ svg, n, trac: svg.firstElementChild, codi: svg.dataset.estil === "codi", entra: !!svg.closest(".entra"), p: calma.matches ? 1 : 0, meta: calma.matches ? 1 : 0 }))
   if (cintes.length) {
+    const PAS = 3, GRUIX = 32, SIGNES = "0101010101234567890123456789{}<>/=;"
+    // atzar sempre igual: el dibuix no canvia cada cop que es carrega la pàgina
+    const daus = (a) => () => { a = a + 0x6d2b79f5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296 }
+    const xifra = (a, b) => { let h = Math.imul(a, 374761393) + Math.imul(b, 668265263) | 0; h = Math.imul(h ^ h >>> 13, 1274126177); return ((h ^ h >>> 16) >>> 0) / 4294967296 }
+    const onades = (x, k) => { const i = Math.floor(x), f = x - i, u = f * f * (3 - 2 * f); return (xifra(i, k) * (1 - u) + xifra(i + 1, k) * u) * 2 - 1 }
+    // el camí, en punts cada tres unitats: posició i direcció
+    const cami = (c) => {
+      c.llarg = c.trac.getTotalLength(); const m = c.m = Math.floor(c.llarg / PAS); c.X = new Float32Array(m + 1); c.Y = new Float32Array(m + 1); c.U = new Float32Array(m + 1); c.V = new Float32Array(m + 1)
+      for (let i = 0; i <= m; i++) { const q = c.trac.getPointAtLength(i * PAS); c.X[i] = q.x; c.Y[i] = q.y }
+      for (let i = 0; i <= m; i++) { const a = Math.max(0, i - 1), z = Math.min(m, i + 1), x = c.X[z] - c.X[a], y = c.Y[z] - c.Y[a], h = Math.hypot(x, y) || 1; c.U[i] = x / h; c.V[i] = y / h }
+      if (!c.codi) return
+      // on el llaç es creua amb ell mateix, el tros de sobre tapa el de sota
+      for (let i = 0; i < m && !c.creua; i += 4) for (let j = i + 60; j < m; j += 4) if (Math.hypot(c.X[i] - c.X[j], c.Y[i] - c.Y[j]) < 9) { c.creua = j * PAS; break }
+    }
+    const punt = (c, s, o) => { const i = Math.min(c.m, Math.max(0, Math.round(s / PAS))); return [c.X[i] - c.V[i] * o, c.Y[i] + c.U[i] * o, i] }
     const munta = (c) => {
-      const r = c.svg.getBoundingClientRect(); c.tela?.remove(); c.tela = null
+      const r = c.svg.getBoundingClientRect(); c.tela?.remove(); c.tela = null; c.gotes?.forEach((x) => x.remove()); c.gotes = []
       if (!r.width) return
-      const caixa = c.svg.parentElement, o = caixa.getBoundingClientRect(), e = r.width / 520, gira = c.svg.matches(".curta"), b = c.trac.getBBox(), g = 32 * e + 2, d = Math.min(devicePixelRatio || 1, 3)
+      if (!c.X) cami(c)
+      const caixa = c.svg.parentElement, o = caixa.getBoundingClientRect(), e = r.width / 520, gira = c.svg.matches(".curta"), b = c.trac.getBBox(), d = Math.min(devicePixelRatio || 1, 3), g = (c.codi ? GRUIX + 6 : 120) * e + 4, baix = c.codi ? g : 230 * e
       const [a, z] = gira ? [r.right - (b.x + b.width) * e, r.right - b.x * e] : [r.left + b.x * e, r.left + (b.x + b.width) * e]
-      const x0 = Math.max(0, Math.floor(a - g)), x1 = Math.min(arrel.clientWidth, Math.ceil(z + g)), y0 = Math.max(0, Math.floor(r.top + scrollY + b.y * e - g)) - scrollY, y1 = Math.ceil(r.top + (b.y + b.height) * e + g)
+      const x0 = Math.max(0, Math.floor(a - g)), x1 = Math.min(arrel.clientWidth, Math.ceil(z + g)), y0 = Math.max(0, Math.floor(r.top + scrollY + b.y * e - g)) - scrollY, y1 = Math.min(arrel.scrollHeight - scrollY, Math.ceil(r.top + (b.y + b.height) * e + baix))
       if (x1 <= x0) return
-      const t = document.createElement("canvas"), l = t.getContext("2d", { willReadFrequently: true })
+      const t = document.createElement("canvas"), l = t.getContext("2d", c.codi ? {} : { willReadFrequently: true }) // la pintura, sense la targeta gràfica: les vores surten més fines
       if (!l) return
       t.width = (x1 - x0) * d; t.height = (y1 - y0) * d; t.style.cssText = `left:${x0 - o.left}px;top:${y0 - o.top}px;width:${x1 - x0}px;height:${y1 - y0}px`
-      l.setTransform(gira ? -e * d : e * d, 0, 0, e * d, ((gira ? r.right : r.left) - x0) * d, (r.top - y0) * d)
-      const G = document.querySelector(c.trac.getAttribute("stroke").slice(4, -1)), q = l.createLinearGradient(...["x1", "y1", "x2", "y2"].map((k) => +G.getAttribute(k)))
-      for (const s of G.children) q.addColorStop(+s.getAttribute("offset"), s.getAttribute("stop-color") + Math.round(255 * (s.getAttribute("stop-opacity") ?? 1)).toString(16).padStart(2, "0"))
-      l.strokeStyle = q; l.lineWidth = 64; l.lineCap = l.lineJoin = "round"
-      c.cami ??= new Path2D(c.trac.getAttribute("d")); if (!c.llarg) { c.llarg = c.trac.getTotalLength(); c.alts = [...Array(121).keys()].map((k) => c.trac.getPointAtLength(c.llarg * k / 120).y) }; c.l = l; c.tela = t; caixa.append(t); c.svg.classList.add("copiada")
+      Object.assign(c, { l, d, e, gira, tela: t, ox: (gira ? r.right : r.left) - x0, oy: r.top - y0, w: x1 - x0, h: y1 - y0 })
+      c.codi ? lletra(c) : pinzell(c, caixa, x0 - o.left, y0 - o.top); caixa.append(t); c.svg.classList.add("copiada")
     }
-    const pinta = (c) => {
-      if (!c.entra) c.trac.style.strokeDashoffset = 1.1 * (1 - c.p)
-      if (!c.tela) return
-      const { l } = c; l.save(); l.resetTransform(); l.clearRect(0, 0, c.tela.width, c.tela.height); l.restore()
-      if (c.p > 0) { l.setLineDash(c.p < 1 ? [c.llarg * c.p, c.llarg * 2] : []); l.stroke(c.cami) }
+
+    // Codi
+    const lletra = (c) => { const g = 2 * GRUIX * c.e; c.files = Math.max(2, Math.round(g / 10.5)); c.mida = Math.min(13, g / c.files * 1.16); c.passa = c.mida * .68; c.motlle = null }
+    const motlle = (c, tema) => { // cada signe, dibuixat un sol cop al doble de mida i en dos tons
+      const k = c.d * 2, q = Math.ceil(c.mida * 1.4 * k), t = document.createElement("canvas"), l = t.getContext("2d"); t.width = q * SIGNES.length; t.height = q * 2
+      l.font = `600 ${c.mida * k}px "Geist Mono",ui-monospace,monospace`; l.textAlign = "center"; l.textBaseline = "middle"
+      ;(tema === "fosc" ? ["#27c472", "#a4ffcf"] : ["#17a860", "#05713a"]).forEach((color, i) => { l.fillStyle = color; [...SIGNES].forEach((s, n) => l.fillText(s, (n + .5) * q, (i + .5) * q)) })
+      return { t, q, tema }
     }
-    const soles = cintes.filter((c) => c.entra), baixant = cintes.filter((c) => !c.entra); let raf = 0
-    const surt = () => { let viu = false; for (const c of soles) { if (c.p === 1) continue; const a = c.trac.getAnimations()[0]; c.p = !a || a.playState === "finished" ? 1 : Math.max(0, 1 - parseFloat(getComputedStyle(c.trac).strokeDashoffset) / 1.1); pinta(c); viu ||= c.p !== 1 } if (viu) requestAnimationFrame(surt) }
-    const mou = () => { let viu = false; for (const c of baixant) { const d = c.meta - c.p; if (!d) continue; c.p = Math.abs(d) < .001 ? c.meta : c.p + d * .11; pinta(c); viu ||= c.p !== c.meta } raf = viu ? requestAnimationFrame(mou) : 0 }
+    const pintaCodi = (c, ara) => {
+      const { l, d, e } = c, tema = arrel.dataset.tema; if (c.motlle?.tema !== tema) c.motlle = motlle(c, tema)
+      const { t, q } = c.motlle, S = c.llarg * e, fi = S * c.p, A = c.mida * 1.4 * d, seg = ara / 1000, dalt = c.tela.getBoundingClientRect().top, y0 = -20 - dalt, y1 = innerHeight + 20 - dalt
+      l.setTransform(1, 0, 0, 1, 0, 0); l.globalAlpha = 1; l.clearRect(0, 0, c.tela.width, c.tela.height)
+      if (c.p <= 0) return
+      const tros = (sa, sz) => {
+        for (let j = 0; j < c.files; j++) {
+          const o = ((j + .5) / c.files - .5) * 2 * GRUIX, v = 20 + 22 * xifra(j, 7 + c.n), corre = seg * v, llum = 150 + 60 * xifra(j, 3), cua = 260 + 160 * xifra(j, 5)
+          for (let k = Math.ceil((sa - corre) / c.passa); ; k++) {
+            const s = k * c.passa + corre; if (s >= sz) break
+            const i = s / e / PAS, i0 = i | 0; if (i0 >= c.m) break
+            const f = i - i0, u = c.U[i0], w = c.V[i0], x = c.X[i0] + (c.X[i0 + 1] - c.X[i0]) * f - w * o, y = (c.Y[i0] + (c.Y[i0 + 1] - c.Y[i0]) * f + u * o) * e + c.oy
+            if (y < y0 || y > y1 || y < -12 || y > c.h + 12) continue
+            const px = (c.gira ? -x : x) * e + c.ox; if (px < -12 || px > c.w + 12) continue
+            const tria = xifra(k * 31 + j, 11 + c.n), signe = SIGNES.length * xifra(k, j * 17 + 1 + Math.floor(seg * (.25 + tria) + tria * 9)) | 0
+            // una llum que corre més de pressa que els números, amb cua; i la punta, encesa mentre es dibuixa
+            const z = ((s - seg * llum + j * 97) % cua + cua) % cua / cua, viu = Math.max(z ** 5, c.p < 1 ? 1 - Math.min(1, (fi - s) / 60) : 0)
+            const vora = Math.min(1, s / S / c.fos) || 0
+            l.globalAlpha = Math.min(1, .46 + .4 * tria + .6 * viu) * (c.fos ? .1 + .9 * vora : 1)
+            const cu = c.gira ? -u : u; l.setTransform(cu, w, -w, cu, px * d, y * d); l.drawImage(t, signe * q, viu > .35 ? q : 0, q, q, -A / 2, -A / 2, A, A)
+          }
+        }
+      }
+      const c0 = c.creua ? Math.min(fi, (c.creua - 74) * e) : fi, c1 = c.creua ? Math.min(fi, (c.creua + 74) * e) : fi
+      tros(0, c0); if (c1 < fi) tros(c1, fi)
+      if (c1 > c0) {
+        l.setTransform(d, 0, 0, d, 0, 0); l.globalAlpha = 1; l.globalCompositeOperation = "destination-out"; l.lineWidth = 2 * GRUIX * e + 5; l.lineCap = "butt"; l.beginPath()
+        for (let s = c0; s <= c1; s += PAS * e) { const [x, y] = punt(c, s / e, 0); l.lineTo((c.gira ? -x : x) * e + c.ox, y * e + c.oy) }
+        l.stroke(); l.globalCompositeOperation = "source-over"; tros(c0, c1)
+      }
+    }
+
+    // Pintura
+    const taca = (X, Y, R, dau) => { // una taca de vora tova; les grosses, amb algun braç acabat en bola i esquitxos al voltant. Cada forma s'omple a part
+      const n = 48, k = dau() * 9, gran = R > 7, tou = gran ? 1 : .55, P = Array.from({ length: n }, (_, i) => { const a = i / n * Math.PI * 2, r = R * (1 + tou * (.15 * Math.sin(2 * a + k) + .08 * Math.sin(3 * a + k * 2) + .035 * Math.sin(5 * a + k * 3))); return [X + Math.cos(a) * r, Y + Math.sin(a) * r] })
+      const bola = (x, y, r) => { const f = new Path2D(); f.arc(X + x, Y + y, r, 0, 7); return f }, mig = (a, b) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], cos = new Path2D(), F = [cos]
+      cos.moveTo(...mig(P[n - 1], P[0])); P.forEach((a, i) => cos.quadraticCurveTo(...a, ...mig(a, P[(i + 1) % n]))); cos.closePath()
+      if (gran) for (let i = 0, v = dau() * 7; i < 2; i++, v += 1.7 + dau() * 2.2) {
+        const f = new Path2D(), D = R * (1.3 + dau() * .75), g = R * (.1 + dau() * .09), u = Math.cos(v), w = Math.sin(v), q = (d, h) => [X + u * d - w * h, Y + w * d + u * h]
+        f.moveTo(...q(R * .7, g * 4)); f.quadraticCurveTo(...q(R * 1.08, g * .8), ...q(D, g * .6)); f.lineTo(...q(D, -g * .6)); f.quadraticCurveTo(...q(R * 1.08, -g * .8), ...q(R * .7, -g * 4)); f.closePath(); F.push(f, bola(u * D, w * D, g * 1.4))
+      }
+      for (let i = 0; i < (gran ? 6 : 1); i++) { const v = dau() * 7, D = R * (1.6 + dau() * 1.5); F.push(bola(Math.cos(v) * D, Math.sin(v) * D, Math.max(.7, R * (.06 + dau() * .17)))) }
+      return F
+    }
+    const pinzell = (c, caixa, esq, dalt) => {
+      const { l, d, e, llarg: L } = c, dau = daus(40 + c.n * 7), base = document.createElement("canvas"), b = base.getContext("2d", { willReadFrequently: true })
+      const T = [e * d, 0, 0, e * d, c.ox * d, c.oy * d], k = c.n * 100, gruix = (s, v) => GRUIX - 3 + 3.6 * onades(s / 84, k + v) + 1.3 * onades(s / 23, k + v + 2)
+      base.width = c.tela.width; base.height = c.tela.height; b.setTransform(...T); l.setTransform(...T); b.lineCap = b.lineJoin = l.lineCap = l.lineJoin = "round"
+      const G = document.querySelector(c.trac.getAttribute("stroke").slice(4, -1)), q = b.createLinearGradient(...["x1", "y1", "x2", "y2"].map((x) => +G.getAttribute(x)))
+      for (const s of G.children) q.addColorStop(+s.getAttribute("offset"), s.getAttribute("stop-color"))
+      // el cos, amb la vora irregular
+      b.fillStyle = q; b.beginPath(); for (const v of [1, -1]) for (let i = 0; i <= c.m; i += 2) { const s = (v > 0 ? i : c.m - i) * PAS, [x, y] = punt(c, s, v * gruix(s, v)); b.lineTo(x, y) } b.closePath(); b.fill()
+      // el rastre dels pèls del pinzell
+      const pel = (o, a, z, w) => { b.lineWidth = w; b.beginPath(); const f = dau() * 99; for (let s = a; s <= z; s += 12) { const [x, y] = punt(c, s, o + 1.6 * onades(s / 130 + f, k)); b.lineTo(x, y) } b.stroke() }
+      b.globalCompositeOperation = "source-atop"
+      for (let i = 0; i < L / 26; i++) { const a = dau() * L, clar = dau() < .55; b.strokeStyle = clar ? "#ffd9a0" : "#d8481a"; b.globalAlpha = clar ? .16 + dau() * .24 : .08 + dau() * .13; pel((dau() * 2 - 1) * GRUIX * .92, a, Math.min(L, a + 120 + dau() * 520), 1.6 + dau() * 4.4) }
+      // les de mitja pàgina s'acaben amb el pinzell sec
+      if (!c.entra) { b.globalCompositeOperation = "destination-out"; for (let i = 0; i < 26; i++) { b.globalAlpha = .55 + dau() * .45; pel((dau() * 2 - 1) * GRUIX, L * (.6 + dau() * .3), L, 1.5 + dau() * 4) } }
+      c.base = base; c.q = q
+      c.pels ??= Array.from({ length: 12 }, (_, i) => { const f = new Path2D(), o = ((i + .5) / 12 - .5) * 2.35 * GRUIX; for (let s = 0; s <= L; s += 9) { const [x, y] = punt(c, s, o); f.lineTo(x, y) } return { f, o: 1 - .0011 * o, lag: 8 + 62 * xifra(i, k + 9) } })
+      // regalims: surten de la vora de sota i baixen rectes
+      const vell = c.peces, P = []; let s = 60 + dau() * 60
+      const dins = (x, y) => x * e + c.ox > -10 && x * e + c.ox < c.w - 4 && y * e + c.oy > 10
+      while (s < L * (c.entra ? 1 : .66)) {
+        const i = Math.round(s / PAS), v = c.U[i] > 0 ? 1 : -1, cau = Math.abs(c.U[i]), r = [dau(), dau(), dau()], [x, y] = punt(c, s, v * (gruix(s, v) - 3))
+        if (cau > .3 && dins(x, y)) { const w = 3.2 + r[0] * 3.6; P.push({ tipus: 0, s, x, y, w, h: (r[1] < .3 ? 95 + r[2] * 75 : 24 + r[2] * 46) * Math.min(1, .45 + cau), a: punt(c, s - v * w * 2.6, v * (gruix(s, v) - 4)), z: punt(c, s + v * w * 2.6, v * (gruix(s, v) - 4)) }) }
+        s += 26 + r[1] * 74
+      }
+      // taques i esquitxos; en pantalles sense marge no, que caurien sobre la signatura
+      for (s = 40 + dau() * 70; s < L; s += 48 + dau() * 100) { const r = [dau(), dau(), dau(), dau()], R = r[0] < .24 ? 11 + r[1] * 8 : 2.2 + r[1] * 4.6, [x, y] = punt(c, s, (r[2] < .5 ? -1 : 1) * (GRUIX + 12 + R + r[3] * 44)), f = taca(x, y, R, dau); if (dins(x, y) && arrel.clientWidth > 1039) P.push({ tipus: 1, s, x, y, f }) }
+      P.forEach((x, i) => { x.g = vell?.[i]?.g ?? (calma.matches || quiet ? 1 : 0) }); c.peces = P
+      // de tant en tant, una gota cau dels regalims més llargs
+      if (!calma.matches) c.gotes = P.filter((x) => !x.tipus && x.h > 60).slice(0, 4).map((x, i) => { const g = document.createElement("i"), m = Math.max(3, x.w * 2.1 * e); g.className = "gota"; g.style.cssText = `left:${esq + c.ox + x.x * e - m / 2}px;top:${dalt + c.oy + (x.y + x.h) * e - m}px;width:${m}px;height:${m}px;--t:${7 + i * 2.3}s;--d:${-i * 2.9}s;--h:${Math.round(150 + 90 * dau())}px`; g.peca = x; caixa.append(g); return g })
+    }
+    const pintaPintura = (c) => {
+      const { l, d, e } = c, L = c.llarg; l.setTransform(1, 0, 0, 1, 0, 0); l.globalAlpha = 1; l.clearRect(0, 0, c.tela.width, c.tela.height)
+      if (c.p > 0) {
+        if (c.p < 1) { // la punta del pinzell: cada pèl arriba una mica més lluny o més a prop
+          l.setTransform(e * d, 0, 0, e * d, c.ox * d, c.oy * d); l.strokeStyle = "#000"; l.lineWidth = GRUIX * 2.35 / 12 + 2.5
+          for (const x of c.pels) { const s = L * c.p - x.lag * Math.min(1, (1 - c.p) * 8); if (s > 0) { l.setLineDash([s * x.o, L * 3]); l.stroke(x.f) } }
+          l.setLineDash([]); l.setTransform(1, 0, 0, 1, 0, 0); l.globalCompositeOperation = "source-in"
+        }
+        l.drawImage(c.base, 0, 0); l.globalCompositeOperation = "source-over"
+      }
+      l.fillStyle = c.q
+      for (const x of c.peces) {
+        if (x.g < .01) continue
+        l.setTransform(e * d, 0, 0, e * d, c.ox * d, c.oy * d)
+        if (x.tipus) { const k = x.g < 1 ? 1 - (1 - x.g) ** 2 * Math.cos(x.g * 5) : 1; l.translate(x.x, x.y); l.scale(k, k); l.translate(-x.x, -x.y); x.f.forEach((f) => l.fill(f)); continue }
+        const { w } = x, h = x.h * x.g, R = w * 1.28, y = x.y + Math.max(h, R), q = Math.min(w * 3, h * .7), [ax, ay] = x.a, [zx, zy] = x.z, [mx, my, nx, ny] = ax < zx ? [ax, ay, zx, zy] : [zx, zy, ax, ay]
+        l.beginPath(); l.moveTo(mx, my); l.quadraticCurveTo(x.x - w, x.y + 2, x.x - w * .86, x.y + q); l.bezierCurveTo(x.x - w * .8, y - R * 2.4, x.x - R, y - R * 1.5, x.x - R, y - R); l.arc(x.x, y - R, R, Math.PI, 0, true); l.bezierCurveTo(x.x + R, y - R * 1.5, x.x + w * .8, y - R * 2.4, x.x + w * .86, x.y + q); l.quadraticCurveTo(x.x + w, x.y + 2, nx, ny); l.closePath(); l.fill()
+      }
+    }
+
+    const soles = cintes.filter((c) => c.entra), baixant = cintes.filter((c) => !c.entra); let raf = 0, abans = 0
+    const surt = (c) => { const a = c.trac.getAnimations()[0]; return !a || a.playState === "finished" ? 1 : Math.max(0, 1 - parseFloat(getComputedStyle(c.trac).strokeDashoffset) / 1.1) }
+    const pas = (t) => {
+      const dt = Math.min(50, t - (abans || t - 16)); let viu = false
+      if (t - abans < 12) { raf = requestAnimationFrame(pas); return } // en pantalles ràpides, no més de 60 cops per segon
+      abans = t
+      for (const c of cintes) {
+        if (!c.tela) continue
+        const p = c.p, r = c.tela.getBoundingClientRect(), prop = r.bottom > -40 && r.top < innerHeight + 40
+        if (c.entra) { if (p < 1) c.p = surt(c) } else { const q = c.meta - p; if (q) c.p = Math.abs(q) < .001 ? c.meta : p + q * (1 - Math.exp(-dt / 140)) }
+        const mou = c.p !== p || (c.entra ? c.p < 1 : c.p !== c.meta); viu ||= mou
+        if (c.codi) { if (prop) { if (mou || t - (c.vist || 0) > 30) { c.vist = t; pintaCodi(c, t) } viu = true } continue } // un cop dibuixat, 30 cops per segon: es veu igual i gasta la meitat
+        let canvia = mou; const fi = c.llarg * c.p
+        for (const x of c.peces) { const obj = fi > x.s + 30 || c.p === 1 ? 1 : 0; if (x.g === obj) continue; x.g += (obj - x.g) * (1 - Math.exp(-dt / (obj ? x.tipus ? 130 : 900 : 160))); if (Math.abs(obj - x.g) < .004) x.g = obj; canvia = true }
+        for (const g of c.gotes) g.classList.toggle("cau", g.peca.g > .97)
+        if (canvia) { viu = true; if (prop || mou) pintaPintura(c) }
+      }
+      raf = viu ? requestAnimationFrame(pas) : 0
+    }
+    const engega = () => { if (!calma.matches) raf ||= requestAnimationFrame(pas) }
+    const pinta = (c) => { if (c.tela) c.codi ? pintaCodi(c, performance.now()) : pintaPintura(c) }
     const mira = () => {
       const alt = innerHeight, fi = scrollY + alt >= arrel.scrollHeight - 4
-      for (const c of baixant) { const r = c.svg.getBoundingClientRect(); if (!r.width) continue
+      for (const c of baixant) { const r = c.svg.getBoundingClientRect(); if (!r.width || !c.X) continue
         // la punta va sempre a la mateixa alçada de la pantalla: es busca quin tros de traç hi arriba
-        const y = (alt * .78 - r.top) / (r.width / 520), k = c.alts.findIndex((v) => v > y); c.meta = fi || k < 0 ? 1 : k ? (k - 1 + (y - c.alts[k - 1]) / (c.alts[k] - c.alts[k - 1])) / 120 : 0 }
-      raf ||= requestAnimationFrame(mou)
+        const y = (alt * .78 - r.top) / (r.width / 520), k = c.Y.findIndex((v) => v > y); c.meta = fi || k < 0 ? 1 : k ? (k - 1 + (y - c.Y[k - 1]) / (c.Y[k] - c.Y[k - 1])) / c.m : 0 }
+      engega()
     }
-    cintes.forEach(munta); if (!calma.matches) mira(); if (quiet) baixant.forEach((c) => (c.p = c.meta)); cintes.forEach(pinta); surt()
+    cintes.forEach((c) => { c.fos = c.codi && !c.entra ? .38 : 0; munta(c) }); if (!calma.matches) mira(); if (quiet) cintes.forEach((c) => { c.p = c.entra ? surt(c) : c.meta; c.peces?.forEach((x) => (x.g = c.llarg * c.p > x.s + 30 || c.p === 1 ? 1 : 0)) }); cintes.forEach(pinta); engega()
     let mida = arrel.clientWidth + "/" + devicePixelRatio
     if (!calma.matches) addEventListener("scroll", mira, { passive: true })
     addEventListener("resize", () => { const m = arrel.clientWidth + "/" + devicePixelRatio; if (m !== mida) { mida = m; cintes.forEach(munta); cintes.forEach(pinta) } if (!calma.matches) mira() })
+    // la lletra del codi pot arribar més tard, i el color canvia amb el tema
+    document.fonts?.load('600 20px "Geist Mono"', "0").then(() => cintes.forEach((c) => { if (c.codi) { c.motlle = null; pinta(c) } }), () => {})
+    new MutationObserver(() => cintes.forEach((c) => c.codi && pinta(c))).observe(arrel, { attributeFilter: ["data-tema"] })
   }
 
   // Finestres amb vídeo: van en bucle mentre es veuen; si surten del tot de la pantalla, hi tornen des del principi. Amb moviment reduït, es queda la imatge
