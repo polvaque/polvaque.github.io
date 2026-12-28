@@ -39,6 +39,53 @@
   const brunzit = (t, d, v, V) => { const x = V || [[0, 0], [.003, v], [d - .004, v], [d, 0]]; veu("sawtooth", t, d, 120, x, { filtres: [["highpass", 260, .7], ["peaking", 2400, 1], ["lowpass", 5200, .7]], am: [120, .5] }); veu("square", t, d, 240.6, x.map(([a, b]) => [a, b * .35]), { filtres: [["bandpass", 1500, .8]] }) }
   const vidre = (t, v) => { for (const [f, k] of [[3950, 1], [6240, .5], [8900, .25]]) veu("sine", t, .07, f, v * k) }
   const rnd = (a, z) => a + Math.random() * (z - a)
+  // Una màquina que pensa: un to digital seguit i tallat, un «glitch» que cau, i un raig de bips molt ràpids
+  const pensa = ({ to = 1, entra = .3, fi = 2 }) => {
+    const seguit = (t, d, v) => [[0, 0], [.002, v], [d - .003, v], [d, 0]], pip = (t, d, f, v) => veu("sine", t, d, f * to, seguit(t, d, v))
+    if (entra) {
+      for (const [a, b] of [[0, .18], [.195, .27], [.285, .33]]) for (const [f, v] of [[960, .07], [1190, .03], [2380, .015], [4551, .06], [5230, .025], [7891, .2], [11231, .08]]) if (b < .3 || f > 960) pip(a, b - a, f, v)
+      const g = entra + .03
+      veu("sine", g, .14, [[0, 4500 * to], [.06, 3300 * to], [.14, 420 * to]], [[0, 0], [.004, .09], [.1, .05], [.14, 0]]); veu("sine", g, .11, [[0, 2560 * to], [.05, 2000 * to], [.11, 700 * to]], [[0, 0], [.004, .1], [.11, 0]])
+      veu("triangle", g + .06, .13, [[0, 9500 * to], [.07, 11800 * to], [.13, 2600 * to]], [[0, 0], [.01, .05], [.1, .05], [.13, 0]])
+      for (let i = 0; i < 9; i++) veu("soroll", g + .08 + i * .017, .006, 0, .3, { filtres: [["bandpass", rnd(1500, 7000) * to, 1.2]] })
+    }
+    const c = entra ? entra + .22 : 0, N = [5851, 7477, 8278, 8936, 9442, 10579, 11641, 12433, 13121], PARELLA = { 5851: 7477, 7477: 12433, 8278: 10579, 8936: 11231, 9442: 7344 }
+    for (let t = c, i = 0; t < fi - .03; t += .025, i++) { // les dades: una nota cada 25 mil·lèsimes, i cada dues torna a la de base
+      const f = i % 2 ? N[Math.floor(rnd(0, N.length))] : 7477, v = .06 * Math.min(1, (fi - t) / .25)
+      pip(t, .019, f, v); if (PARELLA[f]) pip(t, .019, PARELLA[f], v * .7)
+      if (rnd(0, 1) < .55) veu("soroll", t, .003, 0, .14 * Math.min(1, (fi - t) / .25), { filtres: [["bandpass", rnd(2200, 6000) * to, 1]] })
+    }
+    const m = c + .36; for (let i = 0; i < 8; i++) pip(m + i * .049, .024, 2040, i === 1 || i === 4 ? .075 : .05)
+    pip(m + .035, .06, 4689, .1); pip(m + .29, .055, 4689, .03)
+    for (const [t, d, f] of [[c + .2, .09, 250], [c + .3, .13, 185], [c + .45, .16, 250]]) veu("sine", t, d, f * Math.max(to, .8), [[0, 0], [.03, .07], [d, 0]])
+    veu("sine", c + .06, .5, 1370 * to, [[0, 0], [.03, .02], [.3, .025], [.5, 0]], { am: [40, .8, "square"] })
+  }
+  const peca = (d, sr) => { const b = ctx.createBuffer(1, d.length, sr), o = ctx.createBufferSource(); b.copyToChannel(d, 0); o.buffer = b; o.connect(canal || ctx.destination); o.start() }
+  // Un cop de material de debò, calculat mostra a mostra: una empenta molt curta fa vibrar dotzenes de modes desordenats que moren de seguida, amb un parell de rebots petits i una mica d'habitació. Cap nota neta.
+  // cops: [segons, força, mida]; greu i agut: entre quines freqüències vibra; mor: quant duren (s); pes: el cop sord de sota
+  const material = (cops, { greu = 420, agut = 5200, mor = .012, pes = .5, sec = 1, rebots = 3 } = {}) => {
+    const sr = 48000, L = Math.ceil((cops.at(-1)[0] + .16) * sr), d = new Float32Array(L), M = Array.from({ length: 26 }, (_, i) => [greu * (agut / greu) ** ((i + rnd(.1, .9)) / 26), rnd(.35, 1)])
+    const modes = (n0, llista, v, k, tau, atac) => { for (const [f, a] of llista) {
+      const w = 2 * Math.PI * f / k * rnd(.988, 1.012) / sr, t = tau * Math.min(1.25, Math.sqrt(greu * 2.2 / f)) * rnd(.7, 1.3), r = Math.exp(-1 / (t * sr)), c = 2 * r * Math.cos(w), g = v * a * rnd(.35, 1) * (Math.random() < .5 ? -1 : 1), N = Math.min(L - n0, Math.ceil(t * 7 * sr))
+      let y1 = 0, y2 = -g * Math.sin(w); for (let n = 0; n < N; n++) { const y = c * y1 - r * r * y2; y2 = y1; y1 = y; d[n0 + n] += y * (n < atac ? n / atac : 1) } } }
+    for (const [s, v, k = 1] of cops) for (let q = 0; q <= rebots; q++) {
+      const n0 = Math.round((s + (q ? rnd(.004, .012) * q : 0)) * sr), x = q ? v * rnd(.08, .28) : v, N = Math.round(.006 * sr); let b = 0
+      modes(n0, M, x * .13, k, mor, 8); if (!q && pes) modes(n0, [[165, 1], [238, .8], [311, .6]], x * .1 * pes, k, .009, 40)
+      for (let n = 0; n < N && n0 + n < L; n++) { b += (rnd(-1, 1) - b) * Math.min(1, agut / 9000); d[n0 + n] += b * x * .42 * sec * Math.exp(-n / (.0011 * sr)) * Math.min(1, n / 6) }
+    }
+    const e = new Float32Array(L); let b = 0 // l'habitació: uns quants ecos molt fluixos i apagats
+    for (const [s, g] of [[.0071, .11], [.0113, -.09], [.0167, .075], [.0239, -.06], [.0331, .045], [.0457, -.032], [.0613, .02]]) for (let n = Math.round(s * sr); n < L; n++) e[n] += d[n - Math.round(s * sr)] * g
+    for (let n = 0; n < L; n++) { b += (e[n] - b) * .3; d[n] += b }
+    peca(d, sr)
+  }
+  const irregular = (n, pas, v = 1) => Array.from({ length: n }, (_, i) => [i * pas + (i ? rnd(-.05, .05) * pas : 0), v * rnd(.75, 1) * (1 - i * .04), rnd(.95, 1.07)])
+  // Un tap que surt: una pujada curta i, a UP segons, el «pop»
+  const UP = .28
+  const tap = () => {
+    material([[UP, .5]], { greu: 420, agut: 2200, mor: .005, pes: .2, sec: .7, rebots: 0 })
+    veu("sine", UP, .05, [[0, 330], [.018, 520], [.05, 560]], [[0, 0], [.002, .34], [.014, .13], [.05, 0]])
+  }
+  const estira = (v = 1) => { for (const [k, a] of [[1, .13], [2, .035]]) veu("sine", 0, UP, [[0, 135 * k], [UP * .6, 190 * k], [UP, 345 * k]], [[0, 0], [.06, a * .2 * v], [UP * .7, a * .5 * v], [UP - .012, a * v], [UP, 0]]) }
   const SONS = {
     tic: () => { const f = 1450 * (.97 + Math.random() * .06); to(f, f * .93, .022, .04) },
     fosc: () => to(784, 392, .17, .1), clar: () => to(392, 784, .17, .1),
@@ -60,20 +107,12 @@
     retol: () => { for (const t of [0, .13, .21]) { vidre(t, .07); clic(t, .15); brunzit(t, .02, .06) } vidre(.36, .09); for (const [f, v] of [[120, .1], [240, .06], [360, .035], [600, .015]]) veu("sine", .36, .9, f, [[0, 0], [.03, v], [.4, v * .8], [.9, 0]], { am: [7, .25] }) }, // tub de llum: tinc, tinc, tinc i zum
     codi: () => { const E = [659, 880, 988, 1319, 1760, 1976, 2637]; for (let i = 0; i < 13; i++) { const t = i * .034; veu("square", t, .02, E[Math.random() * E.length | 0], .05, { filtres: [["lowpass", 5200]] }); clic(t, .05, 6000, .002) } veu("square", .47, .045, 1319, .05, { filtres: [["lowpass", 5000]] }); veu("square", .52, .09, 1976, .055, { filtres: [["lowpass", 5000]] }) }, // dades que corren pel terminal
     auto: (on = true) => { veu("sine", 0, .055, [[0, on ? 380 : 620], [.04, on ? 760 : 330], [.055, on ? 780 : 320]], .2); veu("soroll", 0, .003, 0, .1, { filtres: [["bandpass", 3200]] }) }, // un pop rodó
-    rodes: () => { // engranatges grossos i lents: cada dent encaixa amb un cop greu de ferro i en surt amb un de petit, i a sota el pes de la màquina
-      for (let i = 0; i < 6; i++) {
-        const t = i * .208, a = i % 2, v = 1 - i * .07
-        veu("sine", t, .11, [[0, a ? 150 : 172], [.11, a ? 74 : 84]], .3 * v); cop(t, .13 * v, a ? 212 : 246, .15, [1, 1.83, 2.94, 4.4])
-        veu("soroll", t, .035, 0, .42 * v, { filtres: [["lowpass", 1300, .8]] })
-        veu("soroll", t + .11, .02, 0, .2 * v, { filtres: [["bandpass", 820, 1.4]] }); cop(t + .11, .035 * v, a ? 430 : 480, .05, [1, 2.2])
-      }
-      veu("soroll", 0, 1.25, 0, [[0, 0], [.06, .13], [1, .1], [1.25, 0]], { filtres: [["bandpass", 260, 1.6]], am: [4.8, .6] })
-    },
-    meitats: () => { veu("soroll", 0, .02, 0, .5, { filtres: [["lowpass", 1800, .8]] }); cop(0, .14, 260, .05, [1, 1.87, 3.3]); veu("sine", 0, .07, [[0, 145], [.07, 85]], .2); for (const [t, f] of [[.1, 1175], [.1, 1760]]) { veu("sine", t, .5, f, [[0, 0], [.006, .06], [.12, .03], [.5, 0]]) } }, // clac i avís de càrrega
-    ia: () => { const D = 1.5, v = [[0, 0], [.05, .1], [D - .25, .09], [D, 0]], p = Array.from({ length: 25 }, (_, i) => [i * .06, 2 ** rnd(8.6, 11.2)]); for (const f of [110, 110.9]) veu("sawtooth", 0, D, f, v, { salts: "filtre", filtres: [["bandpass", p, 5]] }); veu("square", 0, D, 55, v.map(([a, b]) => [a, b * .5]), { filtres: [["lowpass", 420]] }) }, // robot pensant, seguit
+    rodes: () => material(irregular(8, .14)), // engranatge gros de ferro, una dent cada 0,14 s
+    meitats: () => { estira(); tap() }, // una pujada curta i «pop»: l'endoll es connecta
+    ia: () => pensa({ entra: 0, fi: 1.6 }), // un raig de dades, seguit
     icones: () => SONS.tic(), // el mateix «tic» senzill de la resta de la pàgina
   }
-  const VOLUM = { retol: 0.6, codi: 1.2, auto: 0.7, rodes: 0.45, meitats: 0.55, ia: 0.8, icones: 2 }
+  const VOLUM = { retol: 0.6, codi: 1.2, auto: 0.7, meitats: 0.7, ia: 0.7, icones: 2 }
   const toca = (n, x) => {
     if (n in SONS) { canal = null; return SONS[n](x) }
     // cada paraula té el seu canal: en passar a una altra, la d'abans s'apaga suaument i no s'amunteguen
@@ -300,7 +339,7 @@
         if (i >= bo.length) { clearInterval(n); t.textContent = bo; t.removeAttribute("style"); delete el.dataset.r; return }
         const e = bo.indexOf(" "); t.textContent = e < 0 ? tros(0, bo.length) : tros(0, e) + " " + tros(e + 1, bo.length); i += .5
       }
-      pas(); n = setInterval(pas, 34)
+      pas(); n = setInterval(pas, 1600 / (bo.length * 2 + 1)) // el mateix que dura el seu so
     }))
     $(".d-codi", intro).forEach((el) => el.addEventListener("pointerenter", () => el.classList.contains("ences") && barreja(el)))
     // Sons de la presentació: només quan el ratolí es mou i entra en una paraula o icona ja encesa. Ni en carregar la pàgina ni quan el text passa per sota en baixar.
@@ -313,8 +352,13 @@
         d.animate([{ translate, opacity }, { translate: "11px -11px", opacity: 0, offset: .2 }, { translate: "17px -17px", opacity: 0, offset: .22 }, { translate: "15px -15px", opacity: 1, offset: .34, easing: "cubic-bezier(.6,0,1,.7)" }, { translate: "-1px 1px", opacity: 1, offset: .75 }, { translate: "0px 0px", opacity: 1 }], 600)
       },
       marcador: (el) => { const a = el.querySelector(".agulla"), { rotate } = estil(a); temps(el, ["agulla"], 1704); a.animate([{ rotate, easing: "ease-in-out" }, { rotate: "-68deg", offset: .25, easing: "cubic-bezier(.4,0,.3,1)" }, { rotate: "61deg", offset: .82 }, { rotate: "53deg", offset: .91 }, { rotate: "56deg" }], 900) },
-      // vuit dents i una volta cada 5 s: a tres vegades la velocitat passa una dent cada 0,208 s, com els cops del so
-      rodes: (el) => el.getAnimations({ subtree: true }).forEach((a) => { if (a.animationName === "roda") { a.updatePlaybackRate(3); setTimeout(() => a.updatePlaybackRate(1), 1200) } }),
+      // vuit dents i una volta cada 5 s: a 4,46 vegades la velocitat passa una dent cada 0,14 s, com els cops del so
+      rodes: (el) => el.getAnimations({ subtree: true }).forEach((a) => { if (a.animationName === "roda") { a.updatePlaybackRate(4.46); setTimeout(() => a.updatePlaybackRate(1), 1120) } }),
+      // l'endoll es connecta al 37% de l'animació (1.924 ms): comença separat i hi arriba just amb el «pop»
+      meitats: (el) => {
+        const ara = [".m1", ".m2", ".pont svg", ".presa"].map((s) => { const q = el.querySelector(s), { translate, scale, backgroundPositionX } = estil(q); return [q, { translate, scale, backgroundPositionX }] })
+        temps(el, ["m2", "verd-e", "verd-d", "endoll", "presa", "forats", "guspira"], 1924 - UP * 1000); ara.forEach(([q, x]) => q.animate([x, {}], { duration: 110, easing: "ease-out" }))
+      },
       robot: (el) => { const q = (s, k, ms) => el.querySelector(s).animate(k, ms); q(".ro-u", { opacity: [0, 0] }, 900); q(".ro-f", { opacity: [1, 1] }, 900); q(".ro-g", { transform: ["none", "translateY(-2px)", "none", "translateY(-1px)", "none"] }, 420) },
     }
     const sonaPeca = (el) => {
