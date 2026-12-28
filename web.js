@@ -107,12 +107,26 @@
     veu("sine", UP, .05, [[0, 330], [.018, 520], [.05, 560]], [[0, 0], [.002, .34], [.014, .13], [.05, 0]])
   }
   const estira = (v = 1) => { for (const [k, a] of [[1, .13], [2, .035]]) veu("sine", 0, UP, [[0, 135 * k], [UP * .6, 190 * k], [UP, 345 * k]], [[0, 0], [.06, a * .2 * v], [UP * .7, a * .5 * v], [UP - .012, a * v], [UP, 0]]) }
+  // Una tecla Enter de teclat mecànic, com la del vídeo que va passar en Pol (mesurada i refeta de zero, sense cap gravació): el mecanisme, molt agut, i 7 ms després el fons, més fort i amb més cos
+  // ressonàncies: [freqüència, durada en ms, força en baixar, força en pujar]
+  const TECLA = [[250, 6, .002, .015], [540, 6, .007, .021], [615, 6, .02, .17], [815, 6.8, .058, .1], [905, 6.5, .1, .3], [1045, 7.2, .42, .3], [1210, 6, .32, .12], [1650, 4.5, .32, .2], [2050, 4.2, .47, .15], [2430, 4, .91, .46], [2690, 3.2, .91, .46], [3010, 3, .91, .3], [3950, 2.4, 1, .84], [4230, 2.6, 1, .84], [4570, 2.8, 1, .84], [5350, 2, .6, .55], [6050, 2, .6, .4], [7600, 2, .62, .66], [10700, 1.8, .6, .72], [14200, 1.8, .73, 1]]
+  const frec = (t, v, n) => Array.from({ length: n }, () => [t + rnd(.004, .034), v * rnd(.3, 1), 1]) // el plàstic que frega
+  const baixa = () => [[0, .55, 0], [rnd(.0065, .0085), 1, 1], ...frec(.008, .055, 9)], puja = (t = 0, v = 1) => [[t, v, 2], [t + rnd(.005, .008), .75 * v, 2], ...frec(t + .005, .06 * v, 5)]
+  const teclat = (cops, vol) => { // cops: [segons, força, 0 mecanisme · 1 fons · 2 pujada]
+    const sr = 48000, L = Math.ceil((Math.max(...cops.map((x) => x[0])) + .06) * sr), d = new Float32Array(L), X = [0, 1, 2].map(() => new Float32Array(L)); let pic = 0
+    for (const [s, v, q] of cops) { const o = Math.round(s * sr), k = rnd(.00035, .0005) * sr; for (let n = 0; n < 192 && o + n < L; n++) X[q][o + n] += v * rnd(-1, 1) * Math.exp(-n / k) * Math.min(1, (n + 1) / 4) }
+    for (const [f, ms, b, p] of TECLA) { const w = 2 * Math.PI * f * rnd(.985, 1.015) / sr, k = Math.exp(-1000 / (ms * rnd(.85, 1.15) * sr)), c = 2 * k * Math.cos(w), a = rnd(.75, 1.25) * Math.sin(w), m = f > 3500 ? 1 : .16; let y1 = 0, y2 = 0
+      for (let n = 0; n < L; n++) { const y = ((X[0][n] * m + X[1][n]) * b + X[2][n] * p) * a + c * y1 - k * k * y2; y2 = y1; y1 = y; d[n] += y } }
+    for (const x of d) pic = Math.max(pic, Math.abs(x))
+    for (let n = 0; n < L; n++) d[n] = vol * Math.tanh(1.5 * d[n] / pic) / Math.tanh(1.5) * Math.min(1, (L - n) / 480) // el volum queda igual cada vegada
+    peca(d, sr)
+  }
   const SONS = {
     tic: () => { const f = 1450 * (.97 + Math.random() * .06); to(f, f * .93, .022, .04) },
     fosc: () => to(784, 392, .17, .1), clar: () => to(392, 784, .17, .1),
     obre: () => { to(587, 587, .07); to(880, 880, .1, .1, "sine", .07) }, tanca: () => { to(880, 880, .07); to(587, 587, .1, .1, "sine", .07) },
-    tecla: () => { material([[.004, .8]], { greu: 90, agut: 800, mor: .02, pes: 1.6, sec: .16, rebots: 0 }) }, // s'enfonsa: un cop sord i curt, res de clics (en Pol el volia menys «tech»)
-    solta: () => { material([[0, .3]], { greu: 130, agut: 1100, mor: .014, pes: .8, sec: .16, rebots: 0 }) },
+    // La tecla del final: en passar-hi baixa, en clicar baixa i torna a pujar, i en sortir-ne puja
+    tecla: () => teclat(baixa(), .32), fons: () => teclat([...baixa(), ...puja(.075, .36)], .6), solta: () => teclat(puja(), .17),
     fletxa: () => to(460, 690, .06, .07, "triangle"),
   }
   // El so de cada paraula de la presentació, i un de sol per a totes les icones d'IA (en Pol, 28-12-2026; les altres versions són a propostes/sons): només en passar-hi el ratolí. Els temps van amb el gest de cada dibuix (GESTOS)
@@ -661,7 +675,7 @@
   let ux = -1, uy = -1; addEventListener("pointermove", (e) => { ux = e.clientX; uy = e.clientY }, { passive: true })
   $("[data-tecla]").forEach((el) => {
     const fora = el.parentElement.querySelector(".t-ones"), g = fora.getContext("2d"), LL = "01010123456789<>/{}=+", NB = 4, COSTAT = 44
-    let on = false, f = 0, D = 1, w = 0, h = 0, S = 24, C = [], ones = [], B = {}, T = {}, seguent = 0, mx = 0, my = 0, obrint = 0, mesurat = false
+    let on = false, f = 0, D = 1, w = 0, h = 0, S = 24, C = [], ones = [], B = {}, T = {}, seguent = 0, mx = 0, my = 0, obrint = 0, mesurat = false, color = "#000"
     // Els números ja borrosos, de quatre graus, es preparen un sol cop. El color es posa al final, a tots alhora
     const lletres = () => T[D] ||= [...LL].map((c) => Array.from({ length: NB }, (_, b) => {
       const k = document.createElement("canvas"), m = COSTAT * D; k.width = k.height = m; const q = k.getContext("2d"); q.font = `800 ${S * .74 * D}px "JetBrains Mono T", monospace`; q.textAlign = "center"; q.textBaseline = "middle"
@@ -696,7 +710,7 @@
         if (!p.viu) { p.viu = 1; p.c = Math.random() * LL.length | 0 } // cada cresta en porta un de nou
         const k = Math.min(1, H * 1.25), b = k > .8 ? 0 : k > .5 ? 1 : k > .24 ? 2 : 3, z = COSTAT * (.86 + .34 * k), x = p.x + X * 24, y = p.y + Y * 24
         g.globalAlpha = Math.min(1, k * 1.15) * p.net * p.a * .27; g.drawImage(Q[p.c][b], (x - z / 2) * D, (y - z / 2) * D, z * D, z * D) }
-      g.globalAlpha = 1; g.globalCompositeOperation = "source-in"; g.fillStyle = arrel.dataset.tema === "fosc" ? "#5cf59f" : "#0a9a4c"; g.fillRect(0, 0, fora.width, fora.height); g.globalCompositeOperation = "source-over"
+      g.globalAlpha = 1; g.globalCompositeOperation = "source-in"; g.fillStyle = color; g.fillRect(0, 0, fora.width, fora.height); g.globalCompositeOperation = "source-over"
     }
     const volta = (t) => {
       ones = ones.filter((o) => (t - o.t) / 1000 * o.V < B.r * 3.4 * 4.2)
@@ -704,7 +718,7 @@
       pinta(t); f = on || ones.length ? requestAnimationFrame(volta) : 0
     }
     const lloc = (e) => { const c = fora.getBoundingClientRect(); return [e.clientX - c.left, e.clientY - c.top] }
-    const corre = () => { if (!f) f = requestAnimationFrame(volta) }
+    const corre = () => { if (!f) { color = getComputedStyle(fora).color; f = requestAnimationFrame(volta) } }
     const encen = (si, e) => {
       if (si === on) return; on = si; el.classList.toggle("on", si)
       if (si && !calma.matches) { if (!mesurat) { mesurat = true; mida() } const t = performance.now(); llanca(t + 50, 1); llanca(t + 330, .6); if (e) { [mx, my] = lloc(e); llanca(t, .8, mx, my) } seguent = t + 1700; corre() }
@@ -712,8 +726,10 @@
     }
     el.addEventListener("pointerenter", (e) => { if (e.pointerType === "mouse") encen(true, e) }); el.addEventListener("pointerleave", (e) => { if (e.pointerType === "mouse") encen(false, e) })
     el.addEventListener("pointermove", (e) => { if (e.pointerType !== "mouse" || calma.matches || !on) return; const [x, y] = lloc(e); if (Math.hypot(x - mx, y - my) > 90) { mx = x; my = y; llanca(performance.now(), .45, x, y, 64) } })
+    let sonat = false; el.addEventListener("pointerdown", (e) => { if (e.pointerType === "mouse" && !e.button) { sonat = true; so("fons") } }) // amb el ratolí sona en prémer; amb el dit o el teclat, en clicar
     // En clicar cau la pedra: es deixa veure mig segon i llavors s'obre el calendari
     el.addEventListener("click", (e) => {
+      if (!sonat && !obrint) so("fons"); sonat = false
       if (calma.matches || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return
       e.preventDefault(); if (obrint) return; el.classList.add("clic"); const t = performance.now(), [x, y] = e.detail ? lloc(e) : [B.x, B.y]; llanca(t, 1.5, x, y, 104, 520); llanca(t + 110, 1.2, undefined, undefined, 96, 420); llanca(t + 260, .8, x, y, 84, 380); corre()
       obrint = setTimeout(() => { obrint = 0; el.classList.remove("clic"); const n = open(el.href, "_blank"); if (n) n.opener = null; else location.href = el.href }, 520)
