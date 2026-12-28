@@ -4,7 +4,7 @@
 
   // Sons: tons curts fets al moment, sense fitxers. El navegador no en deixa sentir cap fins al primer clic o tecla:
   // el motor es prepara en carregar i s'engega amb el primer gest, on sigui de la pàgina.
-  let mut = false, ctx, canal, granets; try { mut = localStorage.getItem("so") === "no" } catch {}
+  let mut = false, ctx, canal, granets; try { mut = localStorage.getItem("so-2") === "no" } catch {} // «so-2»: el 28-12-2026 en Pol va demanar el so activat de sèrie i els que l'havien tret tornen a començar
   const to = (de, a, dur, vol = .1, tipus = "sine", quan = 0) => {
     const t = ctx.currentTime + quan, o = ctx.createOscillator(), g = ctx.createGain()
     o.type = tipus; o.frequency.setValueAtTime(de, t); if (a !== de) o.frequency.exponentialRampToValueAtTime(a, t + dur)
@@ -63,10 +63,10 @@
   const peca = (d, sr) => { const b = ctx.createBuffer(1, d.length, sr), o = ctx.createBufferSource(); b.copyToChannel(d, 0); o.buffer = b; o.connect(canal || ctx.destination); o.start() }
   // Un cop de material de debò, calculat mostra a mostra: una empenta molt curta fa vibrar dotzenes de modes desordenats que moren de seguida, amb un parell de rebots petits i una mica d'habitació. Cap nota neta.
   // cops: [segons, força, mida]; greu i agut: entre quines freqüències vibra; mor: quant duren (s); pes: el cop sord de sota
-  const material = (cops, { greu = 420, agut = 5200, mor = .012, pes = .5, sec = 1, rebots = 3 } = {}) => {
+  const material = (cops, { greu = 420, agut = 5200, mor = .012, pes = .5, sec = 1, rebots = 3, igual = .35 } = {}) => {
     const sr = 48000, L = Math.ceil((cops.at(-1)[0] + .16) * sr), d = new Float32Array(L), M = Array.from({ length: 26 }, (_, i) => [greu * (agut / greu) ** ((i + rnd(.1, .9)) / 26), rnd(.35, 1)])
     const modes = (n0, llista, v, k, tau, atac) => { for (const [f, a] of llista) {
-      const w = 2 * Math.PI * f / k * rnd(.988, 1.012) / sr, t = tau * Math.min(1.25, Math.sqrt(greu * 2.2 / f)) * rnd(.7, 1.3), r = Math.exp(-1 / (t * sr)), c = 2 * r * Math.cos(w), g = v * a * rnd(.35, 1) * (Math.random() < .5 ? -1 : 1), N = Math.min(L - n0, Math.ceil(t * 7 * sr))
+      const w = 2 * Math.PI * f / k * rnd(.988, 1.012) / sr, t = tau * Math.min(1.25, Math.sqrt(greu * 2.2 / f)) * rnd(.7, 1.3), r = Math.exp(-1 / (t * sr)), c = 2 * r * Math.cos(w), g = v * a * rnd(igual, 1) * (Math.random() < .5 ? -1 : 1), N = Math.min(L - n0, Math.ceil(t * 7 * sr))
       let y1 = 0, y2 = -g * Math.sin(w); for (let n = 0; n < N; n++) { const y = c * y1 - r * r * y2; y2 = y1; y1 = y; d[n0 + n] += y * (n < atac ? n / atac : 1) } } }
     for (const [s, v, k = 1] of cops) for (let q = 0; q <= rebots; q++) {
       const n0 = Math.round((s + (q ? rnd(.004, .012) * q : 0)) * sr), x = q ? v * rnd(.08, .28) : v, N = Math.round(.006 * sr); let b = 0
@@ -78,7 +78,11 @@
     for (let n = 0; n < L; n++) { b += (e[n] - b) * .3; d[n] += b }
     peca(d, sr)
   }
-  const irregular = (n, pas, v = 1) => Array.from({ length: n }, (_, i) => [i * pas + (i ? rnd(-.05, .05) * pas : 0), v * rnd(.75, 1) * (1 - i * .04), rnd(.95, 1.07)])
+  // Quan cau cada dent: de pressa i, al final, cada cop més a poc a poc, com una roda que s'atura
+  const cadencia = (n, pas, frena = .8) => { let t = 0; return Array.from({ length: n }, (_, i) => { const x = t; t += pas * (1 + frena * (i / n) ** 3); return x }) }
+  const DENTS = cadencia(8, .135)
+  // Dues rodes que engranen: a cada dent, un «tic» petit quan la troba i, tot seguit, el «clac» quan hi encaixa
+  const engranen = (T, { tic = .032, ...x } = {}) => material(T.flatMap((t, i) => { const v = 1 - i / T.length * .35; return [...(tic ? [[t, .3 * v * rnd(.8, 1.1), .62]] : []), [t + tic + rnd(-.003, .003), v * rnd(.88, 1), rnd(.985, 1.015)]] }), { igual: .7, ...x })
   // Un tap que surt: una pujada curta i, a UP segons, el «pop»
   const UP = .28
   const tap = () => {
@@ -107,27 +111,27 @@
     retol: () => { for (const t of [0, .13, .21]) { vidre(t, .07); clic(t, .15); brunzit(t, .02, .06) } vidre(.36, .09); for (const [f, v] of [[120, .1], [240, .06], [360, .035], [600, .015]]) veu("sine", .36, .9, f, [[0, 0], [.03, v], [.4, v * .8], [.9, 0]], { am: [7, .25] }) }, // tub de llum: tinc, tinc, tinc i zum
     codi: () => { const E = [659, 880, 988, 1319, 1760, 1976, 2637]; for (let i = 0; i < 13; i++) { const t = i * .034; veu("square", t, .02, E[Math.random() * E.length | 0], .05, { filtres: [["lowpass", 5200]] }); clic(t, .05, 6000, .002) } veu("square", .47, .045, 1319, .05, { filtres: [["lowpass", 5000]] }); veu("square", .52, .09, 1976, .055, { filtres: [["lowpass", 5000]] }) }, // dades que corren pel terminal
     auto: (on = true) => { veu("sine", 0, .055, [[0, on ? 380 : 620], [.04, on ? 760 : 330], [.055, on ? 780 : 320]], .2); veu("soroll", 0, .003, 0, .1, { filtres: [["bandpass", 3200]] }) }, // un pop rodó
-    rodes: () => material(irregular(8, .14)), // engranatge gros de ferro, una dent cada 0,14 s
+    rodes: () => engranen(DENTS, { greu: 460, agut: 5600, mor: .017, pes: .6, sec: .7, rebots: 2 }), // dues rodes de ferro que engranen i s'aturen
     meitats: () => { estira(); tap() }, // una pujada curta i «pop»: l'endoll es connecta
     ia: () => pensa({ entra: 0, fi: 1.6 }), // un raig de dades, seguit
     icones: () => SONS.tic(), // el mateix «tic» senzill de la resta de la pàgina
   }
-  const VOLUM = { retol: 0.6, codi: 1.2, auto: 0.7, meitats: 0.7, ia: 0.7, icones: 2 }
+  const VOLUM = { retol: 0.6, codi: 1.2, auto: 0.7, rodes: 0.55, meitats: 0.7, ia: 0.7, icones: 2 }
   const toca = (n, x) => {
     if (n in SONS) { canal = null; return SONS[n](x) }
     // cada paraula té el seu canal: en passar a una altra, la d'abans s'apaga suaument i no s'amunteguen
     if (canal) { canal.gain.setValueAtTime(canal.gain.value, ctx.currentTime); canal.gain.linearRampToValueAtTime(0, ctx.currentTime + .05) }
     canal = ctx.createGain(); canal.gain.setValueAtTime(VOLUM[n] || 1, ctx.currentTime); canal.connect(ctx.destination); MOTS[n](x)
   }
-  let gest = false, obertA = -1e9
+  let gest = false
   const sona = () => ctx?.state === "running", botoSo = $("[data-so]")[0]
   const pintaSo = () => {
-    const tancat = !mut && !sona()
-    if (botoSo) { botoSo.toggleAttribute("data-mut", mut || tancat); botoSo.setAttribute("aria-label", mut || tancat ? botoSo.dataset.on : botoSo.dataset.off) }
+    // de sèrie surt activat, encara que el navegador no en deixi sentir cap fins al primer clic
+    if (botoSo) { botoSo.toggleAttribute("data-mut", mut); botoSo.setAttribute("aria-label", mut ? botoSo.dataset.on : botoSo.dataset.off) }
   }
   const engega = () => {
     try {
-      if (!ctx) { ctx = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: "interactive" }); ctx.onstatechange = () => { if (sona()) obertA = performance.now(); pintaSo() } }
+      if (!ctx) { ctx = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: "interactive" }); ctx.onstatechange = pintaSo }
       return sona() ? Promise.resolve() : ctx.resume()
     } catch { return Promise.reject() }
   }
@@ -140,9 +144,7 @@
   if (!mut) engega().catch(() => {})
   pintaSo()
   botoSo?.addEventListener("click", () => {
-    // si el so encara estava tancat pel navegador, el primer clic l'obre: no el treu
-    if (!mut && (!sona() || performance.now() - obertA < 700)) { so("obre"); return pintaSo() }
-    if (!mut) so("tanca"); mut = !mut; if (!mut) so("obre"); pintaSo(); try { localStorage.setItem("so", mut ? "no" : "si") } catch {}
+    if (!mut) so("tanca"); mut = !mut; if (!mut) so("obre"); pintaSo(); try { localStorage.setItem("so-2", mut ? "no" : "si") } catch {}
   })
   let sota = null
   document.addEventListener("pointerover", (e) => {
@@ -352,8 +354,8 @@
         d.animate([{ translate, opacity }, { translate: "11px -11px", opacity: 0, offset: .2 }, { translate: "17px -17px", opacity: 0, offset: .22 }, { translate: "15px -15px", opacity: 1, offset: .34, easing: "cubic-bezier(.6,0,1,.7)" }, { translate: "-1px 1px", opacity: 1, offset: .75 }, { translate: "0px 0px", opacity: 1 }], 600)
       },
       marcador: (el) => { const a = el.querySelector(".agulla"), { rotate } = estil(a); temps(el, ["agulla"], 1704); a.animate([{ rotate, easing: "ease-in-out" }, { rotate: "-68deg", offset: .25, easing: "cubic-bezier(.4,0,.3,1)" }, { rotate: "61deg", offset: .82 }, { rotate: "53deg", offset: .91 }, { rotate: "56deg" }], 900) },
-      // vuit dents i una volta cada 5 s: a 4,46 vegades la velocitat passa una dent cada 0,14 s, com els cops del so
-      rodes: (el) => el.getAnimations({ subtree: true }).forEach((a) => { if (a.animationName === "roda") { a.updatePlaybackRate(4.46); setTimeout(() => a.updatePlaybackRate(1), 1120) } }),
+      // vuit dents i una volta cada 5 s, 0,625 s per dent: la velocitat segueix els cops del so, un per dent, i es frena amb ells
+      rodes: (el) => el.getAnimations({ subtree: true }).forEach((a) => { if (a.animationName === "roda") [...DENTS.keys()].forEach((i) => setTimeout(() => a.updatePlaybackRate(i < DENTS.length - 1 ? .625 / (DENTS[i + 1] - DENTS[i]) : 1), DENTS[i] * 1000)) }),
       // l'endoll es connecta al 37% de l'animació (1.924 ms): comença separat i hi arriba just amb el «pop»
       meitats: (el) => {
         const ara = [".m1", ".m2", ".pont svg", ".presa"].map((s) => { const q = el.querySelector(s), { translate, scale, backgroundPositionX } = estil(q); return [q, { translate, scale, backgroundPositionX }] })
