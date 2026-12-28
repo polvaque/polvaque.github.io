@@ -181,7 +181,7 @@
   })
   let sota = null
   document.addEventListener("pointerover", (e) => {
-    const el = e.pointerType === "mouse" ? e.target.closest?.(".xarxes a,.toggle>a,.toggle>button,.fila,.eina,.serveis li,.dalt,.tanca,.boto,.enllac") : null
+    const el = e.pointerType === "mouse" ? e.target.closest?.(".xarxes a,.toggle>a,.toggle>button,.llengues button,.fet,.app-d,.serveis li,.dalt,.tanca,.boto,.enllac") : null
     if (el && el !== sota) so("tic"); sota = el
   })
 
@@ -235,20 +235,47 @@
     blocs.forEach((el) => (el.matches(".peu") ? miraPeu : mira).observe(el))
   }
 
-  // Files: s'obre la que mires i es tanca l'anterior. Sempre en queda una d'oberta
-  $("[data-files]").forEach((ul) => {
-    const L = [...ul.children], D = L.map((l) => l.querySelector(".desc")), pes = L.map((l) => +l.classList.contains("obert")); let abans = 0
-    // Totes les files es mouen al mateix ritme i els pesos sempre sumen 1: el que creix una és el que s'encongeix l'altra, també si es canvia de fila a mig moviment
-    const pas = (t) => {
-      const k = calma.matches ? 1 : 1 - Math.exp(-Math.min(t - abans, 50) / 85); abans = t; let queda = false
-      L.forEach((l, i) => { const d = l.classList.contains("obert") - pes[i]; pes[i] = Math.abs(d) < .002 ? pes[i] + d : (queda ||= k < 1, pes[i] + d * k); D[i].style.gridTemplateRows = pes[i] + "fr" })
-      abans = queda ? (requestAnimationFrame(pas), t) : 0
+  // Quan un apartat ja es veu prou, comença el seu gest. Si es ve d'un altre idioma o el moviment està reduït, surt fet
+  const enVeure = (el, fes, fet, part = .45) => {
+    if (quiet || calma.matches || !("IntersectionObserver" in window)) return fet()
+    const o = new IntersectionObserver((l) => { if (l.some((x) => x.isIntersecting)) { o.disconnect(); setTimeout(fes, 380) } }, { threshold: Math.min(part, innerHeight * .5 / Math.max(1, el.offsetHeight)) }); o.observe(el)
+  }
+  // Pestanyes: s'ensenya la que mires; també amb el teclat (carpeta de propostes/experiencia.mjs)
+  $("[data-pestanyes]").forEach((o) => {
+    const B = [...o.querySelectorAll("[role=tab]")], P = [...o.querySelectorAll(".plafo")]
+    const obre = (i) => B.forEach((b, k) => { b.setAttribute("aria-selected", k === i); b.tabIndex = k === i ? 0 : -1; P[k].classList.toggle("obert", k === i) })
+    B.forEach((b, i) => { b.addEventListener("pointerenter", (e) => e.pointerType === "mouse" && obre(i)); b.addEventListener("click", () => obre(i))
+      b.addEventListener("keydown", (e) => { const n = { ArrowRight: i + 1, ArrowDown: i + 1, ArrowLeft: i - 1, ArrowUp: i - 1, Home: 0, End: B.length - 1 }[e.key]; if (n === undefined) return; e.preventDefault(); const k = (n + B.length) % B.length; obre(k); B[k].focus() }) })
+  })
+  // Què faig: les marques es fan soles, una darrere l'altra; després es poden clicar
+  $("[data-llista]").forEach((ul) => {
+    const F = [...ul.children], tot = () => F.forEach((l) => l.classList.add("ok")); enVeure(ul, () => F.forEach((l, i) => setTimeout(() => l.classList.add("ok"), i * 300)), tot)
+    F.forEach((l) => l.addEventListener("click", () => { if (String(getSelection())) return; l.classList.toggle("ok"); so("tic") }))
+  })
+
+  // Eines: el zoom del Dock. El Dock no s'allarga mai (en Pol, 28-12-2026): el que creix la icona que mires surt dels espais i d'encongir una mica les de lluny. Es busca quin punt del Dock en repòs correspon al ratolí, i així la icona no se n'escapa
+  $("[data-dock]").forEach((k) => {
+    const L = [...k.querySelectorAll("li")], A = L.filter((l) => l.dataset.nom), nom = k.querySelector(".nom-d"), MAX = 1.75, ABAST = 2.200, ESPAI = .55
+    let base = [], buits = 0, pas = 1, x = 0, a = 0, meta = 0, f = 0, sota = null, ample = 0
+    const mida = () => { ample = k.offsetWidth; base = L.map((l) => ({ e: l.offsetLeft, w: l.offsetWidth, c: l.offsetLeft + l.offsetWidth / 2 })); buits = base.reduce((s, y, i) => s + (i ? y.e - base[i - 1].e - base[i - 1].w : 0), 0); pas = base[1].c - base[0].c }
+    // com queda tot amb el ratolí al punt b del Dock en repòs: on comença i quant fa cada icona, i on va a parar aquest punt
+    const mira = (b) => {
+      const Z = base.map((y) => { const d = Math.abs(y.c - b) / pas; return y.w < 9 || d >= ABAST ? 0 : Math.cos(d / ABAST * Math.PI / 2) ** 2 }), g = base.reduce((s, y, i) => s + y.w * (MAX - 1) * a * Z[i], 0)
+      const lluny = base.reduce((s, y, i) => s + (y.w < 9 ? 0 : 1 - Z[i]), 0), q = 1 - ESPAI * g / buits, menys = (1 - ESPAI) * g / lluny
+      let p = base[0].e, fi = 0, on = b; const N = base.map((y, i) => { const buit = i ? y.e - fi : 0, w = y.w < 9 ? y.w : y.w * (1 + (MAX - 1) * a * Z[i]) - menys * (1 - Z[i]); if (i && b >= fi && b < y.e) on = p + (b - fi) * q; p += buit * q; if (b >= y.e) on = p + Math.min(1, (b - y.e) / y.w) * w; const e = p; p += w; fi = y.e + y.w; return { e, w } }); return { N, on: b > fi ? b : on } }
+    const pinta = () => {
+      let e = 0, d = ample; for (let i = 0; i < 18; i++) { const m = (e + d) / 2; mira(m).on < x ? e = m : d = m }
+      const { N } = mira(e); if (meta) entra(A.reduce((m, l) => Math.abs(base[L.indexOf(l)].c - e) < Math.abs(base[L.indexOf(m)].c - e) ? l : m))
+      L.forEach((l, i) => { const c = N[i].e + N[i].w / 2, K = N[i].w / base[i].w; l.style.transform = a ? `translate(${c - base[i].c}px,0) scale(${K})` : ""; l.style.setProperty("--inv", 1 / K); if (l === sota) nom.style.transform = `translate(calc(${c}px - 50%),${base[i].w - N[i].w - 2}px)` })
     }
-    const obre = (l) => { if (l.classList.contains("obert")) return; L.forEach((x) => { x.classList.toggle("obert", x === l); x.querySelector("button").setAttribute("aria-expanded", x === l) }); if (!abans) { abans = performance.now(); requestAnimationFrame(pas) } }
-    // Amb ratolí la llista té sempre la mateixa alçada i el que hi ha a sota no es mou mai (si un text té una línia més, ocupa l'espai de sota)
-    const mida = () => { ul.style.height = ""; if (!matchMedia("(hover:hover)").matches) return; const h = L.map((l) => l.querySelector("p").offsetHeight), m = Math.max(...h); ul.style.height = L.reduce((s, l) => s + l.querySelector("h3").offsetHeight, 0) + m - Math.min(m - Math.min(...h), 30) + "px" }
-    ul.classList.add("viu"); mida(); addEventListener("resize", mida); document.fonts?.ready.then(mida)
-    L.forEach((l) => { l.addEventListener("pointerenter", (e) => e.pointerType === "mouse" && obre(l)); l.querySelector("button").addEventListener("click", () => obre(l)) })
+    const volta = () => { a += (meta - a) * .24; if (Math.abs(meta - a) < .004) a = meta; pinta(); f = a !== meta ? requestAnimationFrame(volta) : 0 }
+    const surt = () => { meta = 0; sota?.classList.remove("sota"); sota = null; k.classList.remove("viu"); nom.classList.remove("hi"); f ||= requestAnimationFrame(volta) }
+    const entra = (l) => { if (l === sota) return; sota?.classList.remove("sota"); sota = l; l.classList.add("sota"); nom.textContent = l.dataset.nom; nom.classList.add("hi"); k.classList.add("viu"); const i = A.indexOf(l); A.forEach((y, j) => { const d = Math.abs(j - i); y.style.setProperty("--b", (d === 1 ? .5 : d === 2 ? 1 : 1.500) + "px") }) }
+    k.addEventListener("pointermove", (e) => { if (e.pointerType !== "mouse" || innerWidth <= 640) return; if (!meta) mida(); x = e.clientX - k.getBoundingClientRect().left; if (calma.matches) { meta = 1; a = 0; pinta(); return } meta = 1; f ||= requestAnimationFrame(volta) })
+    k.addEventListener("pointerleave", () => sota && surt())
+    // en clicar, la icona bota com quan s'obre una app
+    L.forEach((l) => l.dataset.nom && l.addEventListener("click", () => { if (!calma.matches) l.firstElementChild.animate([0, -26, 0, -13, 0].map((y, i) => ({ translate: `0 ${y}px`, easing: i % 2 ? "cubic-bezier(.5,0,.9,.6)" : "cubic-bezier(.1,.5,.5,1)" })), 820); if (innerWidth <= 640) { mida(); a = 0; entra(l); nom.style.transform = `translate(calc(${l.offsetLeft + l.offsetWidth / 2}px - 50%),${l.offsetTop - 2}px)`; clearTimeout(k.t); k.t = setTimeout(surt, 1500) } }))
+    addEventListener("resize", () => { a = meta = 0; L.forEach((l) => { l.style.transform = "" }) })
   })
 
   // Presentació: s'encén paraula a paraula en baixar
@@ -687,7 +714,7 @@
       fora.style.cssText = `left:${-p.left}px;top:${-dalt}px;width:${w}px;height:${h}px`; fora.width = w * D; fora.height = h * D
       B = { x: q.left + q.width / 2, y: dalt + q.height / 2, r: q.height / 2, l: q.width / 2 - q.height / 2 }; C = []
       const gir = parseFloat(getComputedStyle(el).rotate) * Math.PI / 180 || 0, co = Math.cos(gir), si = Math.sin(gir) // la tecla està inclinada: les onades surten del seu contorn
-      const textos = $(".eines li, .peu > *").map((n) => n.getBoundingClientRect()).map((c) => [c.left - 12, c.top - p.top + dalt - 12, c.right + 12, c.bottom - p.top + dalt + 12])
+      const textos = $(".dock, .peu > *").map((n) => n.getBoundingClientRect()).map((c) => [c.left - 12, c.top - p.top + dalt - 12, c.right + 12, c.bottom - p.top + dalt + 12])
       const lliure = (x, y) => textos.reduce((m, [a, b, c, d]) => Math.min(m, .1 + .9 * Math.min(1, Math.hypot(Math.max(a - x, 0, x - c), Math.max(b - y, 0, y - d)) / 26)), 1)
       for (let fy = S / 2; fy < h; fy += S) for (let fx = (w % S) / 2; fx < w + S; fx += S) {
         const x = fx + rnd(-.42, .42) * S, y = fy + rnd(-.42, .42) * S
