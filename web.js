@@ -282,6 +282,85 @@
     for (const n of ["pointerup", "pointercancel", "lostpointercapture"]) nansa.addEventListener(n, deixa)
   })
 
+  // Formació: els stickers s'agafen i es queden on els deixes. En agafar-los es desenganxen de punta a punta, amb un plec que avança; en moure's, la part de darrere es doblega
+  // i hi passa un reflex de colors; en deixar-los, es tornen a enganxar (en Pol, 29-12-2026). Quiets són l'SVG, sempre nítid; només es dibuixen en 3D mentre es mouen
+  const doblega = (() => {
+    let gl, cv, u, res
+    const N = 44, comu = `#version 300 es
+precision highp float;uniform vec2 g,b,d;uniform float q,ombra,ll,fase;uniform sampler2D tex;`
+    const vs = comu + `in vec2 p;out vec2 uv;out vec3 n;out float z,s;
+void corba(inout vec3 P,inout vec2 G,inout float C,vec2 e,float t,float k,float top){if(t<=0.||k<.01)return;float f=min(k*t,top),a=f/k,l=sin(f)/k+cos(f)*(t-a);P.xy+=e*(l-t);P.z+=(1.-cos(f))/k+sin(f)*(t-a);G+=e*sin(f);C*=cos(f);}
+void main(){vec3 P=vec3(p,0);vec2 G=vec2(0);float C=1.,K=length(b),Q=clamp(q,0.,1.);if(K>.01){vec2 e=-b/K;corba(P,G,C,e,dot(p,e)-min(dot(g,e),0.)*.6+.12,K,1.75);}
+float top=1.22*sin(3.14159*Q);s=dot(p,d)-mix(1.05,-1.35,Q);corba(P,G,C,d,s,top/.6,top);P.z+=.3*max(q,0.)*Q;uv=p*.5+.5;n=vec3(-G,C);z=P.z;
+vec2 o=ombra>.5?P.xy+vec2(.009,-.036)*(1.+z*5.):P.xy*3.4/(3.4-z);gl_Position=vec4(o/1.7,-z*.25,1);}`
+    const fs = comu + `in vec2 uv;in vec3 n;in float z,s;out vec4 o;
+vec3 iris(float t){t=fract(t)*6.;vec3 c[7]=vec3[7](vec3(.09,.78,.85),vec3(.35,.29,1.),vec3(1.,.24,.6),vec3(1.,.42,.17),vec3(1.,.85,.23),vec3(.14,.75,.42),vec3(.09,.78,.85));int i=int(t);return mix(c[i],c[i+1],smoothstep(0.,1.,t-float(i)));}
+void main(){if(ombra>.5){float a=0.,r=.008+.05*clamp(z,0.,1.),l=2.+3.*clamp(z*1.6,0.,1.);for(int i=-1;i<=1;i++)for(int k=-1;k<=1;k++)a+=textureLod(tex,uv+vec2(i,k)*r,l).a;a*=mix(.36,.27,clamp(z*2.,0.,1.))/9.;o=vec4(vec3(.11,.04,.025)*a,a);return;}
+vec4 t=texture(tex,uv,-.7);if(t.a<.06)discard;vec3 c=t.rgb/t.a,m=normalize(n);bool cara=m.z>0.;if(!cara){m=-m;c=vec3(.95,.94,.92);}
+if(cara){float y=dot(c,vec3(.3,.59,.11));vec3 h=iris((uv.x-uv.y)*.55+fase+(m.x-m.y)*.35);vec3 k=clamp(h+y-dot(h,vec3(.3,.59,.11)),0.,1.);float bl=1.-.93*smoothstep(.72,.95,min(c.r,min(c.g,c.b)));c=mix(c,k,ll*.85*bl)+h*ll*.2*(1.-y);}
+vec3 L=normalize(vec3(-.5,.62,.95)),H=normalize(L+vec3(0,0,1));c*=clamp(1.+(dot(m,L)-L.z)*.95,.52,1.14);c+=max(0.,pow(max(dot(m,H),0.),36.)-pow(H.z,36.))*.3;
+c*=1.-.3*sin(3.14159*clamp(q,0.,1.))*exp(-pow((s-.06)/.17,2.));o=vec4(clamp(c,0.,1.)*t.a,t.a);}`
+    const munta = () => {
+      if (gl !== undefined) return gl
+      cv = document.createElement("canvas"); gl = cv.getContext("webgl2", { antialias: true, premultipliedAlpha: true }) || null; if (!gl) return gl
+      const P = gl.createProgram(); for (const [t, f] of [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]]) { const h = gl.createShader(t); gl.shaderSource(h, f); gl.compileShader(h); gl.attachShader(P, h) }
+      gl.linkProgram(P); if (!gl.getProgramParameter(P, gl.LINK_STATUS)) { console.warn(gl.getProgramInfoLog(P)); return gl = null }
+      gl.useProgram(P); u = (n) => gl.getUniformLocation(P, n); res = Object.fromEntries(["g", "b", "d", "q", "ombra", "ll", "fase"].map((n) => [n, u(n)]))
+      const v = []; for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) for (const [a, c] of [[0, 0], [1, 0], [0, 1], [0, 1], [1, 0], [1, 1]]) v.push((x + a) / N * 2 - 1, (y + c) / N * 2 - 1)
+      gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(v), gl.STATIC_DRAW); const l = gl.getAttribLocation(P, "p"); gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, 2, gl.FLOAT, false, 0, 0)
+      gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.depthFunc(gl.LEQUAL); cv.addEventListener("webglcontextlost", () => { gl = null }); return gl
+    }
+    return {
+      // el dibuix, com a imatge, amb prou píxels per quan s'aixeca
+      async pell(svg) {
+        if (!munta()) return null
+        const c = svg.cloneNode(true), mida = Math.min(1400, Math.ceil(svg.getBoundingClientRect().width * 1.1 * 1.35 * Math.min(3, devicePixelRatio || 1))); c.querySelector("defs").remove(); c.querySelector(".o-baix").remove()
+        for (const [k, v] of [["xmlns", "http://www.w3.org/2000/svg"], ["viewBox", "-10 -10 220 220"], ["width", mida], ["height", mida]]) c.setAttribute(k, v)
+        const im = new Image(); im.src = "data:image/svg+xml," + encodeURIComponent(c.outerHTML); await im.decode(); if (!gl) return null
+        const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, im)
+        gl.generateMipmap(gl.TEXTURE_2D); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE); return t
+      },
+      pinta(llenc, t, e) {
+        if (!gl) return false
+        const w = llenc.width; if (cv.width < w) cv.width = cv.height = w
+        gl.viewport(0, 0, w, w); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); gl.bindTexture(gl.TEXTURE_2D, t)
+        for (const k of ["g", "b", "d"]) gl.uniform2fv(res[k], e[k]); for (const k of ["q", "ll", "fase"]) gl.uniform1f(res[k], e[k])
+        gl.disable(gl.DEPTH_TEST); gl.uniform1f(res.ombra, 1); gl.drawArrays(gl.TRIANGLES, 0, N * N * 6); gl.enable(gl.DEPTH_TEST); gl.uniform1f(res.ombra, 0); gl.drawArrays(gl.TRIANGLES, 0, N * N * 6)
+        const c = llenc.getContext("2d"); c.clearRect(0, 0, w, w); c.drawImage(cv, 0, cv.height - w, w, w, 0, 0, w, w); return true
+      }
+    }
+  })()
+  $("[data-adh]").forEach((b) => {
+    const cos = b.firstElementChild, svg = b.querySelector("svg"), llenc = document.createElement("canvas"); let pell = null, demanada = 0
+    let x = 0, y = 0, px = 0, py = 0, ma = null, raf = 0, abans = 0, q = 0, vq = 0, ll = 0, fase = 0, g = [0, 0], d = [1, 0]; const f = [0, 0], vf = [0, 0]
+    const posa = () => { const k = devicePixelRatio || 1; b.style.translate = x || y ? `${Math.round(x * k) / k}px ${Math.round(y * k) / k}px` : "" }
+    const prepara = () => { const w = b.offsetWidth * (devicePixelRatio || 1); if (calma.matches || demanada === w) return; demanada = w; doblega.pell(svg).then((t) => { pell = t; if (t && !llenc.isConnected) cos.append(llenc) }, () => {}) }
+    const anima = (t) => {
+      const dt = Math.min(.05, abans ? (t - abans) / 1000 : .016), vx = (x - px) / dt, vy = (py - y) / dt, v = Math.hypot(vx, vy), prop = (ms) => 1 - Math.exp(-dt * 1000 / ms), k = v ? Math.min(1, v / 850) * 1.7 / v : 0; abans = t; px = x; py = y
+      for (let r = dt; r > 0; r -= .004) { const h = Math.min(.004, r); vq += (((ma ? 1 : 0) - q) * 115 - 17 * vq) * h; q += vq * h; for (const [i, w] of [vx * k, vy * k].entries()) { vf[i] += ((w - f[i]) * 260 - 11 * vf[i]) * h; f[i] += vf[i] * h } }
+      const l = Math.min(1, v / 420); ll += (l - ll) * prop(l > ll ? 45 : 260); fase += (vx - vy) * dt * .0016
+      if (!ma && Math.abs(q) < .004 && Math.abs(vq) < .05) { q = vq = ll = raf = abans = f[0] = f[1] = vf[0] = vf[1] = 0; b.classList.remove("viu"); return }
+      const Q = Math.max(0, Math.min(1, q)), w = Math.round(cos.offsetWidth * 1.87 * Math.min(2.5, devicePixelRatio || 1))
+      if (pell) { if (llenc.width !== w) llenc.width = llenc.height = w; if (doblega.pinta(llenc, pell, { g, d, b: [f[0] * Q, f[1] * Q], q, ll, fase })) b.classList.add("viu"); else { pell = null; b.classList.remove("viu") } }
+      raf = requestAnimationFrame(anima)
+    }
+    new IntersectionObserver((e) => { if (e.at(-1).isIntersecting) prepara() }, { rootMargin: "300px" }).observe(b)
+    b.addEventListener("pointerdown", (e) => {
+      if (e.button || ma) return; e.preventDefault(); prepara(); const r = b.getBoundingClientRect(); g = [((e.clientX - r.left) / r.width * 2 - 1) * .91, (1 - (e.clientY - r.top) / r.height * 2) * .91]
+      // es desenganxa des del costat per on s'agafa
+      if (q < .05) { const m = [g[0] + .3, g[1] + .12], n = Math.hypot(...m) || 1; d = [m[0] / n, m[1] / n] }
+      ma = { id: e.pointerId, dx: e.clientX - x, dy: e.clientY - y, sy: scrollY }; b.setPointerCapture(e.pointerId); b.classList.add("agafat", "mogut"); px = x; py = y; if (!calma.matches) raf ||= requestAnimationFrame(anima)
+    })
+    b.addEventListener("pointermove", (e) => { if (e.pointerId !== ma?.id) return; x = e.clientX - ma.dx; y = e.clientY - ma.dy + scrollY - ma.sy; posa() })
+    const deixa = (e) => {
+      if (e.pointerId !== ma?.id) return
+      ma = null; b.classList.remove("agafat")
+      const o = b.parentElement.getBoundingClientRect(), r = b.getBoundingClientRect(), mx = r.left + r.width / 2, my = r.top + r.height / 2, dins = (v, a, z) => Math.max(a, Math.min(z, v))
+      x += dins(mx, Math.max(o.left - 110, r.width / 2), Math.min(o.right + 110, document.documentElement.clientWidth - r.width / 2)) - mx; y += dins(my, o.top - 40, o.bottom + 40) - my; posa(); px = x; py = y; so("tic")
+    }
+    for (const n of ["pointerup", "pointercancel", "lostpointercapture"]) b.addEventListener(n, deixa)
+  })
+
   // El cosit de la cartera: fil daurat dibuixat puntada a puntada (forat, ombra, caps retorçats, filaments i brillantor segons d'on ve la llum, de dalt a l'esquerra). Sense JavaScript hi ha una línia de punts
   const cus = (el, { marge, sota = 0, dalt }) => {
     const w = el.clientWidth, h = el.clientHeight - sota, D = Math.min(3, Math.max(2, devicePixelRatio || 1)); if (!w || h < 40) return
