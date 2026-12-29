@@ -196,24 +196,24 @@ img{display:block;max-width:100%}h1,h2,h3{font-size:inherit;font-weight:500;colo
 .so{position:relative;width:28px;height:28px;display:grid;place-items:center;border-radius:99px;color:var(--suau);transition:color .2s}.so .i{width:15px;height:15px;grid-area:1/1;transition:opacity .2s,scale .3s var(--surt)}
 .so .i:last-child,.so[aria-label][data-mut] .i:first-child{opacity:0;scale:.7}.so[data-mut] .i:last-child{opacity:1;scale:1}html:not(.js) .so{display:none}
 
-/* Tira de projectes */
+/* Projectes: una filera que es corba a les vores de la pantalla, com darrere d'un vidre. La dibuixa web.js en un llenç («gl»); els enllaços hi són a sobre, transparents. Si no pot ser, és una filera que es llisca */
 .projectes{margin-top:88px;scroll-margin-top:32px}
-.cap-tira{display:flex;justify-content:space-between;align-items:center}
-.fletxes{display:flex;gap:6px}.fletxes button{position:relative;width:28px;height:28px;border-radius:99px;background:var(--sup);display:grid;place-items:center;color:var(--text);transition:opacity .25s}
-.fletxes button:disabled{opacity:.35;cursor:default}.fletxes .i{width:14px;height:14px}
-.tira{--vora:max(20px,calc(50% - 360px));display:flex;gap:12px;margin-top:14px;padding-inline:var(--vora);overflow-x:auto;scrollbar-width:none;overscroll-behavior-x:contain}
-.tira{cursor:grab}.tira.agafada,.tira.agafada *{cursor:grabbing!important;-webkit-user-select:none;user-select:none}.tira img{-webkit-user-drag:none}.tira::-webkit-scrollbar{display:none}.tira>li{flex:none;width:100%}
+.vitrina{--v:524px;--c:min(600px,62vw);position:relative}.vitrina ul{display:flex;gap:28px;margin-top:22px;padding:0 max(20px,calc(50% - var(--c)/2)) 8px;overflow-x:auto;scroll-snap-type:x mandatory}.vitrina li{flex:none;width:min(var(--c),86vw);scroll-snap-align:center}
+.vitrina :is(a,video,img){display:block;width:100%;border-radius:18px}.vitrina :is(video,img){aspect-ratio:3/2;height:auto;object-fit:cover}.vitrina a{box-shadow:0 0 0 1px rgb(0 0 0/.07),0 10px 24px -12px rgb(0 0 0/.3)}
+.vitrina p{margin-top:16px;text-align:center}.vitrina b{display:block;font-weight:600;font-size:18px;letter-spacing:-.02em;color:var(--text)}.vitrina span{font-size:15px;color:var(--suau)}
+.vitrina.gl{height:calc(var(--v) + 52px);overflow-x:clip;touch-action:pan-y;cursor:grab;-webkit-user-select:none;user-select:none}.vitrina.gl.agafada,.vitrina.gl.agafada a{cursor:grabbing}.vitrina>canvas{position:absolute;left:0;top:calc(var(--s,0px)*-1);width:100%;height:calc(var(--v) + var(--s,0px)*2);pointer-events:none}.vitrina:not(.gl)>canvas{display:none}
+.gl ul{display:block;margin:0;padding:0;overflow:visible}.gl li{position:static}.gl a{position:absolute;left:50%;top:calc(var(--v)/2);width:var(--c);aspect-ratio:3/2;margin:calc(var(--c)/-3) 0 0 calc(var(--c)/-2);box-shadow:none;cursor:inherit;-webkit-tap-highlight-color:transparent}.gl .si a{cursor:pointer}.gl a :is(video,img){opacity:0;pointer-events:none}.gl a:focus-visible{outline:2px solid #2f7bf6;outline-offset:4px}
+.gl p{position:absolute;left:20px;right:20px;top:var(--v);margin:0;visibility:hidden}.gl .si p{visibility:visible}
+@media(min-width:1500px){.vitrina{--s:90px}}@media(min-width:1700px){.vitrina{--v:640px;--c:730px;--s:130px}}@media(max-width:800px){.vitrina{--v:430px}}
+.ratlles{display:none}.vitrina.gl+.ratlles{display:flex;justify-content:center;margin-top:14px}.ratlles button{height:40px;padding:0 3px;display:grid;place-items:center;-webkit-tap-highlight-color:transparent}.ratlles i{display:block;width:18px;height:3px;border-radius:3px;overflow:hidden;background:color-mix(in srgb,var(--text) 20%,transparent);transition:height .25s,background .25s}.ratlles b{display:block;height:100%;border-radius:3px;background:var(--text);transform:scaleX(0);transform-origin:0 50%}
 .targeta{display:block;border-radius:16px}.marc{display:block;overflow:hidden;border-radius:16px;aspect-ratio:4/3;background:var(--sup);isolation:isolate}
 /* el mateix llenç gris per a tots els projectes i, al mig, la finestra */
 .marc:has(.fin){display:grid;place-items:center}
 .fin{display:block;width:82%;aspect-ratio:3/2;border-radius:10px;overflow:hidden;box-shadow:0 1px 2px rgb(0 0 0/.05),0 18px 40px -14px rgb(0 0 0/.2);transition:transform .5s var(--surt)}[data-tema=fosc] .fin{box-shadow:0 18px 44px -12px rgb(0 0 0/.65)}
 .fin video{background:#fff}.fin :is(img,video){display:block;width:100%;height:100%;object-fit:cover}.fin video{width:calc(100% + 2px);max-width:none;height:calc(100% + 2px);margin:-1px}
 .peu-t{display:flex;justify-content:space-between;gap:16px;margin-top:10px;color:var(--text);font-weight:500}.peu-t span:last-child:not(.tall){flex:none;font-weight:400;font-size:13px;color:var(--suau)}
-.tira .peu-t{opacity:var(--t,1)}.targeta:focus-visible .peu-t{opacity:1}
 .tall{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 
-/* Etiquetes dels projectes: amb què s'ha fet, dues etiquetes i l'any, a la dreta del nom */
-.tira .peu-t{align-items:center;gap:6px}.tira .tall{margin-right:auto}.marques{display:flex;gap:6px;flex:none}.marques i{font-style:normal;font-size:13px;line-height:1.5;padding:3px 10px;border-radius:99px;background:var(--sup);color:var(--llarg);white-space:nowrap}.tira .any-p{margin-left:6px;font-size:15px!important;color:var(--suau);font-variant-numeric:tabular-nums}
 .quan{color:var(--suau);white-space:nowrap;font-weight:400}
 
 /* Experiència: l'editor de codi, clar o fosc com la web, darrere d'un vidre (en Pol, 28-12-2026: «com vidre»; i el 29: «no tan brillant, super realista i subtil»). Per això no hi ha franges ni cantells marcats: només una llum ampla i difuminada, com la d'una finestra, que es mou a poc a poc, un fil de claror a dalt i un gra molt fi. La llum és una capa a part per sobre de la lletra: a sota, o amb backdrop-filter, la lletra inclinada es veuria borrosa */
@@ -354,20 +354,19 @@ body:has(.projecte){padding-top:52px}@media(max-width:1200px){body:has(.projecte
   .boto:hover::after{opacity:.2}
   .xarxes a:hover{color:var(--text)}.xarxes a:hover::before{opacity:.05}
   .xarxes a:hover .bafarada{opacity:1;transform:translateX(-50%);transition-delay:.05s}
-  .enllac:hover{text-decoration-color:var(--text)}
+  .enllac:hover{text-decoration-color:var(--text)}.ratlles button:hover i{height:7px;background:color-mix(in srgb,var(--text) 34%,transparent)}
   .so:hover{color:var(--text)}.app:hover{translate:0 -.2em;rotate:-5deg}
   .targ:not(.obert):hover{--puja:9px}.targeta:hover .fin{transform:scale(1.015)}.dalt[data-dalt]:hover .i{translate:0 -3px}.tanca:hover .i{rotate:90deg}
   .apaga:has(>li:hover)>li:not(:hover){opacity:.4}.boirina:has(>li:hover)>li:not(:hover){filter:blur(2px)}
   .tanca:hover{color:var(--text);background:color-mix(in srgb,var(--text) 6%,var(--sup))}.dalt:hover,.lloc button:hover{color:var(--text)}
 }
 @media(max-width:640px){
-  .tira .peu-t{flex-wrap:wrap;row-gap:8px}.tira .tall{flex:1}.marques{order:3;width:100%}.marques i{font-size:12.500px;padding:2px 9px}
   .editor{rotate:-.7deg;margin-inline:-2px;font-size:13px;line-height:22px}.ln{grid-template-columns:36px 1fr;padding-right:14px}.ln>i{padding-right:11px}.ln.m1{--m:1ch}.ln.m2{--m:4ch}.linies{padding:12px 0 18px}.cursor{height:16px}
   .quadern{margin-inline:-2px}.coberta{--llom:15px;rotate:1deg;padding-right:11px}.quadern .full{padding:28px 49px 392px 14px}.adh-sol{width:128px;right:-15px;top:-88px}.adh-alvocat{width:128px;left:14px;top:auto;bottom:266px}.adh-pixel{width:162px;right:20px;bottom:236px}.nota{left:30px;bottom:112px;width:190px}.paper-n{padding:14px 15px 16px 17px}.nota h3{font-size:28px;line-height:29px}.nota dl div{font-size:24px;line-height:27px}.full li{gap:9px}.full h3{margin-right:4px;font-size:34px;line-height:34px}.full .any{font-size:27px;line-height:34px}.full p{font-size:27px;line-height:28px}.num{width:34px;height:34px;padding:0 5px 2px 0;font-size:25px;margin-top:-3px}.num::before{font-size:34px;line-height:34px}.goma{right:22px;width:14px}.boli{width:336px;height:140px;right:-16px;bottom:-4px}
   .cartera{--ob:186px;--h:62px;--b:178px;--marge:15px;margin-top:28px}.butxaca svg{height:118px}.targ{padding:0 20px}.cred{font-size:15px}.ones-c{right:20px;top:18px;width:21px;height:25px}.xip{left:20px;top:calc(var(--h) + var(--ob) - 56px);width:48px;height:36px}.num-c,.tit-c{top:calc(var(--h) + var(--ob) - 46px)}.num-c{left:84px;letter-spacing:.04em}.num-c i{display:none}.num-c i:nth-child(3){display:block;width:39px;margin-right:8px;background-size:10.500px 8px}.tit-c{right:20px;letter-spacing:0}.targ button{padding:0 20px;margin:0 -20px;width:calc(100% + 40px);font-size:20px}.targ p{margin-left:0;font-size:17px}
   .dock{--m:40px;height:auto;margin-top:22px}.dock ul{display:grid;grid-template-columns:repeat(7,var(--m));row-gap:14px;padding:13px 12px}.ratlla{display:none}.usos{grid-template-columns:1fr 1fr;gap:18px 16px;margin-top:28px}
   .firma{bottom:calc(100% + 10px)}body:not(:has(.projecte)){padding-top:40px}.intro{font-size:21px;margin-top:36px}.controls{gap:6px}.sec,.projectes,.peu{margin-top:72px}
-  .fin{width:86%;border-radius:7px}.tira>li{width:min(310px,82vw)}
+  .fin{width:86%;border-radius:7px}.vitrina{--v:270px;--c:66vw}.vitrina :is(a,video,img){border-radius:12px}.vitrina.gl{height:calc(var(--v) + 74px)}.ratlles button{padding:0 2px}
   .tanca{top:12px;right:12px}.portada{padding-inline:8px}.portada .marc{border-radius:18px}.portada .fin{border-radius:7px}.mes{margin-top:72px}.mes ul{gap:28px}
   .cos{margin-top:28px}.cap-p{gap:8px}.cap-p h1{font-size:26px}.cap-p p{font-size:17px}.cos section p,.punts{font-size:16px}.cos h2{font-size:18px}.dades{gap:14px 32px}.dades dd{font-size:16px}.emprades li{font-size:16px}
   .parlem{flex-wrap:wrap}.parlem .truca{width:100%;justify-content:center}

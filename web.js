@@ -139,7 +139,6 @@
     obre: () => { to(587, 587, .07); to(880, 880, .1, .1, "sine", .07) }, tanca: () => { to(880, 880, .07); to(587, 587, .1, .1, "sine", .07) },
     // La tecla del final: en passar-hi baixa, en clicar baixa i torna a pujar, i en sortir-ne puja
     tecla: () => teclat(baixa(), .32), fons: () => teclat([...baixa(), ...puja(.075, .36)], .6), solta: () => teclat(puja(), .17),
-    fletxa: () => to(460, 690, .06, .07, "triangle"),
     desenganxa: () => desenganxa(), enganxa: () => enganxa(),
     escriu: () => teclat(baixa(), .11), // el mateix teclat que la tecla del final, molt més fluix
   }
@@ -820,11 +819,11 @@ c*=1.-.3*sin(3.14159*clamp(q,0.,1.))*exp(-pow((s-.06)/.17,2.));o=vec4(clamp(c,0.
   // Finestres amb vídeo: van en bucle mentre es veuen; si surten del tot de la pantalla, hi tornen des del principi. Amb moviment reduït, es queda la imatge
   const videos = document.querySelectorAll("[data-video]")
   if (videos.length && "IntersectionObserver" in window) {
-    const veu = new Set(), posa = (v) => { if (veu.has(v) && !calma.matches) v.play().catch((e) => { if (e.name !== "AbortError") v.poster = v.dataset.video }); else v.pause() }
-    videos.forEach((v) => { v.dataset.video = v.poster; if (!calma.matches) v.removeAttribute("poster") }) // comença des de la finestra buida, sense parpelleig
+    const veu = new Set(), posa = (v) => { if (veu.has(v) && !calma.matches && !v.closest(".vitrina.gl li:not(.si)")) v.play().catch((e) => { if (e.name !== "AbortError") v.poster = v.dataset.video }); else v.pause() }
+    videos.forEach((v) => { v.dataset.video = v.poster; if (!calma.matches && !v.closest("[data-vitrina]")) v.removeAttribute("poster") }) // comença des de la finestra buida, sense parpelleig
     const miraV = new IntersectionObserver((l) => l.forEach((x) => { const v = x.target; x.intersectionRatio >= .3 ? veu.add(v) : veu.delete(v); if (!x.isIntersecting && v.currentTime) { v.pause(); v.currentTime = 0 } posa(v) }), { threshold: [0, .3] })
     const aprop = new IntersectionObserver((l) => l.forEach((x) => { if (x.isIntersecting && !calma.matches) { x.target.preload = "auto"; aprop.unobserve(x.target) } }), { rootMargin: "600px" })
-    videos.forEach((v) => aprop.observe(v)); videos.forEach((v) => miraV.observe(v)); calma.addEventListener("change", () => videos.forEach((v) => { if (calma.matches) { v.poster = v.dataset.video; v.load() } posa(v) }))
+    videos.forEach((v) => { if (!v.closest("[data-vitrina]")) aprop.observe(v); miraV.observe(v) }); document.querySelector("[data-vitrina]")?.addEventListener("centre", () => videos.forEach(posa)); /* de la filera, només es mou el del mig */ calma.addEventListener("change", () => videos.forEach((v) => { if (calma.matches) { v.poster = v.dataset.video; v.load() } posa(v) }))
   }
 
   // Galeria d'un projecte: les peces entren quan el quadre es veu, i la paret de pantalles només es mou mentre és a la vista
@@ -836,51 +835,107 @@ c*=1.-.3*sin(3.14159*clamp(q,0.,1.))*exp(-pow((s-.06)/.17,2.));o=vec4(clamp(c,0.
       quadres.filter((q) => q.matches(".g-paret")).forEach((q) => { c.observe(q); a.observe(q) }) }
   }
 
-  // Tira de projectes
-  const tira = document.querySelector("[data-tira]")
-  if (tira) {
-    const fletxes = $("[data-mou]"), max = () => tira.scrollWidth - tira.clientWidth
-    const parades = () => { const v = parseFloat(getComputedStyle(tira).paddingLeft); return [...tira.children].map((c) => Math.min(max(), Math.max(0, c.offsetLeft - tira.offsetLeft - v))) }
-    let anim = 0, desti = null, vel = 0
-    // Només es llegeix el títol del projecte que hi ha al davant: els del costat s'esvaeixen en marxar, i així no en queda cap de tallat
-    const titols = $(".peu-t", tira), pintaTitols = () => { const x = tira.scrollLeft, p = parades(), w = tira.firstElementChild.offsetWidth * .4; titols.forEach((el, i) => el.style.setProperty("--t", Math.max(0, 1 - Math.abs(x - p[i]) / w).toFixed(3))) }
-    const estat = (x = tira.scrollLeft) => { fletxes[0].disabled = x < 4; fletxes[1].disabled = x > max() - 4 }
-    const mou = (pas) => { cancelAnimationFrame(anim); let u = performance.now(); const f = (t) => { const dt = Math.min(.04, Math.max(0, t - u) / 1000); u = t; if (pas(dt)) anim = requestAnimationFrame(f); else { desti = null; vel = 0; estat() } }; anim = requestAnimationFrame(f) }
-    // Fletxes: molla sense rebot. Si es torna a clicar a mig camí, segueix amb la velocitat que duia
-    const ves = (d) => {
-      desti = d; estat(d)
-      if (calma.matches) { tira.scrollLeft = d; desti = null; return }
-      let x = tira.scrollLeft; const W = 9.5
-      mou((dt) => { const e = x - d, k = (vel + W * e) * dt, q = Math.exp(-W * dt); x = d + (e + k) * q; vel = (vel - W * k) * q; const fi = Math.abs(x - d) < .4 && Math.abs(vel) < 12; tira.scrollLeft = fi ? d : x; return !fi })
+  // Projectes: una filera que es corba a les vores, com darrere d'un vidre. El llenç dibuixa les targetes (WebGL) i els enllaços hi van a sobre, transparents, perquè es puguin clicar i recórrer amb el teclat.
+  // Es passen amb les ratlles, arrossegant, amb dos dits o amb les fletxes, i fan la volta sencera. Si el navegador no pot, es queda la filera senzilla del CSS
+  const vitrina = document.querySelector("[data-vitrina]")
+  if (vitrina) try {
+    const K = $("li", vitrina), N = K.length, E = K.map((k) => k.querySelector("a")), M = E.map((a) => a.firstElementChild), video = (i) => M[i].matches("video") ? M[i] : null, R = $(".ratlles button"), B = R.map((r) => r.querySelector("b"))
+    const mod = (x, n = N) => ((x % n) + n) % n, cv = document.createElement("canvas"), gl = cv.getContext("webgl2", { premultipliedAlpha: true, antialias: false })
+    if (!gl) throw 0
+    cv.setAttribute("aria-hidden", "true"); vitrina.prepend(cv)
+    const prog = (v, f) => {
+      const p = gl.createProgram(), U = {}
+      for (const [t, s] of [[gl.VERTEX_SHADER, v], [gl.FRAGMENT_SHADER, f]]) { const x = gl.createShader(t); gl.shaderSource(x, "#version 300 es\nprecision highp float;" + s); gl.compileShader(x); gl.attachShader(p, x) }
+      gl.linkProgram(p); if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw 0
+      for (let i = 0; i < gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS); i++) { const n = gl.getActiveUniform(p, i).name; U[n] = gl.getUniformLocation(p, n) }
+      return { p, U }
     }
-    fletxes.forEach((b) => b.addEventListener("click", () => {
-      so("fletxa")
-      const x = desti ?? tira.scrollLeft, p = parades()
-      ves(+b.dataset.mou > 0 ? p.find((y) => y > x + 4) ?? max() : p.findLast((y) => y < x - 4) ?? 0)
-    }))
-    const atura = () => { cancelAnimationFrame(anim); desti = null; vel = 0 }
-    // Amb el ratolí s'arrossega i, en deixar-la anar, frena sola. Amb el dit ja ho fa el mòbil
-    let agafa = null, arrossegat = false
-    tira.addEventListener("dragstart", (e) => e.preventDefault())
-    tira.addEventListener("pointerdown", (e) => { arrossegat = false; if (e.pointerType !== "mouse" || e.button) return; atura(); agafa = { x: e.clientX, de: tira.scrollLeft, rastre: [[e.timeStamp, e.clientX]] } })
-    tira.addEventListener("pointermove", (e) => {
-      if (!agafa) return
-      if (!arrossegat) { if (Math.abs(e.clientX - agafa.x) < 5) return; arrossegat = true; agafa.x += Math.sign(e.clientX - agafa.x) * 5; tira.setPointerCapture(e.pointerId); tira.classList.add("agafada") }
-      tira.scrollLeft = agafa.de - (e.clientX - agafa.x); agafa.rastre.push([e.timeStamp, e.clientX]); if (agafa.rastre.length > 40) agafa.rastre.shift()
+    // Primer, les targetes planes, amb les cantonades rodones i l'ombra; tot en píxels, amb el zero al mig
+    const pla = prog("uniform vec2 mida,centre,meitat;uniform float marge;out vec2 q;void main(){vec2 v=vec2(gl_VertexID&1,gl_VertexID>>1)*2.-1.;q=v*(meitat+marge);gl_Position=vec4((centre+q)/mida*2.,0,1);}",
+      `uniform vec2 meitat;uniform float radi,k,ombra;uniform sampler2D im;in vec2 q;out vec4 c;
+      float rr(vec2 p,vec2 b,float r){vec2 d=abs(p)-b+r;return length(max(d,0.))+min(max(d.x,d.y),0.)-r;}
+      void main(){float d=rr(q,meitat,radi),a=clamp(.5-d,0.,1.),o=ombra*(.2*pow(1.-smoothstep(0.,34.*k,max(0.,rr(q+vec2(0,12.*k),meitat-6.*k,radi))),2.)+.1*(1.-smoothstep(0.,1.6*k,max(0.,d))));
+      c=vec4(texture(im,.5+q/meitat*vec2(.5,-.5)).rgb*a,a+(1.-a)*o);}`)
+    // Després, el vidre: a prop de cada vora s'estira cap amunt, cap avall i cap enfora, i els colors se separen una mica
+    const vidre = prog("void main(){gl_Position=vec4(vec2(gl_VertexID&1,gl_VertexID>>1)*4.-1.,0,1);}",
+      `uniform vec2 mida;uniform float zona,forca;uniform sampler2D im;out vec4 c;
+      void main(){vec2 p=gl_FragCoord.xy-mida*.5;float e=clamp((abs(p.x)-mida.x*.5+zona)/zona,0.,1.);if(e<=0.){c=texelFetch(im,ivec2(gl_FragCoord.xy),0);return;}
+      float f=e*e*(1.6-.6*e),so=fract(52.98*fract(dot(gl_FragCoord.xy,vec2(.0671,.00584))));vec4 s=vec4(0);vec3 w=vec3(0);const int M=24;
+      for(int i=0;i<M;i++){float t=(float(i)+so)/float(M),a=1.+(.42+.26*t)*f*forca,x=sign(p.x)*(abs(p.x)-(.44+.09*t)*f*zona);vec3 g=max(vec3(0),1.-abs(t-vec3(.18,.5,.82))*2.6);vec4 z=texture(im,vec2(x,p.y/a)/mida+.5);s.rgb+=z.rgb*g;s.a+=z.a*(g.r+g.g+g.b);w+=g;}
+      c=vec4(s.rgb/w,s.a/(w.r+w.g+w.b));c.a=max(c.a,max(c.r,max(c.g,c.b)));}`)
+    const textura = (mip) => { const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([232, 232, 234, 255])); for (const x of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, x, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, mip ? gl.LINEAR_MIPMAP_LINEAR : gl.LINEAR); if (mip) gl.generateMipmap(gl.TEXTURE_2D); return t }
+    const X = K.map(() => textura(true)), full = textura(false), marc = gl.createFramebuffer(); gl.bindVertexArray(gl.createVertexArray())
+    const puja = (i, x) => { gl.bindTexture(gl.TEXTURE_2D, X[i]); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, x); gl.generateMipmap(gl.TEXTURE_2D) }
+    const plega = () => { vitrina.classList.remove("gl"); cv.remove(); E.forEach((a) => a.removeAttribute("style")); vitrina.dispatchEvent(new Event("centre")) } // torna a la filera senzilla
+    // La imatge de cada projecte, una mica més petita: amb la mida sencera de totes, un mòbil anava just de memòria
+    const imatges = () => M.forEach((m, i) => { const im = new Image(); im.onload = () => { if (video(i)?.currentTime) return; const t = document.createElement("canvas"); t.width = 1200; t.height = 800; const x = t.getContext("2d"); x.imageSmoothingQuality = "high"; x.drawImage(im, 0, 0, 1200, 800); try { puja(i, t); demana() } catch { plega() } }; im.src = video(i) ? m.dataset.video || m.poster : m.src })
+
+    let W = 0, H = 0, k = 1, w = 0, p = 0, f = 0, c = 0, raf = 0, u = 0, veu = false // p, on és; f, on va; c, el projecte del mig
+    const S = .76, nous = new Set()
+    // On és cada targeta: x del centre i escala. La del mig és la gran, i l'espai entre totes és el mateix
+    const lloc = (d) => { const g = Math.min(44, w * .075), a = Math.abs(d), q = Math.min(1, a); return [Math.sign(d) * (q * (w / 2 + g + w * S / 2) + (a - q) * (w * S + g)), 1 - (1 - S) * q * q * (3 - 2 * q)] }
+    const pinta = () => {
+      const ample = W / k
+      gl.bindFramebuffer(gl.FRAMEBUFFER, marc); gl.viewport(0, 0, W, H); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA)
+      gl.useProgram(pla.p); gl.uniform2f(pla.U.mida, W, H); gl.uniform1f(pla.U.k, k); gl.uniform1f(pla.U.marge, 60 * k); gl.uniform1f(pla.U.ombra, arrel.dataset.tema === "fosc" ? 1.3 : .8); gl.uniform1i(pla.U.im, 0)
+      const m = Math.round(p), n = Math.ceil(ample / (w * S) / 2) + 1
+      for (let j = m - n; j <= m + n; j++) { const [x, e] = lloc(j - p), h = w * e / 2; if (Math.abs(x) - h > ample / 2 + 60) continue; gl.bindTexture(gl.TEXTURE_2D, X[mod(j)]); gl.uniform2f(pla.U.centre, x * k, 0); gl.uniform2f(pla.U.meitat, h * k, h / 1.5 * k); gl.uniform1f(pla.U.radi, Math.min(18, w * .046) * e * k); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4) }
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.disable(gl.BLEND); gl.clear(gl.COLOR_BUFFER_BIT)
+      gl.useProgram(vidre.p); gl.uniform2f(vidre.U.mida, W, H); const gran = Math.min(1, Math.max(0, (ample - 1200) / 500)); gl.uniform1f(vidre.U.zona, Math.max(58, ample * (.15 + .11 * gran)) * k); gl.uniform1f(vidre.U.forca, 1 + .6 * gran); /* com més ampla és la pantalla, més tros es corba i amb més força */ gl.uniform1i(vidre.U.im, 0); gl.bindTexture(gl.TEXTURE_2D, full); gl.drawArrays(gl.TRIANGLES, 0, 3)
+      const petit = ample < 641
+      K.forEach((_, i) => { const d = mod(i - p + N / 2) - N / 2, [x, e] = lloc(d), v = video(i), prop = Math.max(0, 1 - Math.abs(d)); E[i].style.transform = `translateX(${x.toFixed(1)}px) scale(${e.toFixed(3)})`; E[i].style.zIndex = 9 - Math.round(Math.abs(d)); B[i].parentElement.style.width = (petit ? 16 : 18) + (petit ? 36 : 44) * prop + "px"; B[i].style.transform = `scaleX(${i !== c ? 0 : v && !calma.matches ? (v.duration ? v.currentTime / v.duration : 0) : 1})` })
+    }
+    const volta = (t) => {
+      raf = 0; if (!vitrina.classList.contains("gl")) return
+      const dt = Math.min(.05, Math.max(0, t - u) / 1000), v = video(c); u = t; p += (f - p) * (calma.matches ? 1 : 1 - Math.exp(-dt * 7.5)); if (Math.abs(f - p) < .0008) p = f
+      if (v && nous.has(v) && v.readyState > 1) { nous.delete(v); try { puja(c, v) } catch { return plega() } }
+      pinta(); if (p !== f) demana()
+    }
+    const demana = () => { if (!raf) { if (p === f) u = performance.now(); raf = requestAnimationFrame(volta) } }
+    const mida = () => { k = Math.min(2, devicePixelRatio || 1); w = E[0].offsetWidth; W = Math.round(cv.clientWidth * k); H = Math.round(cv.clientHeight * k); if (!W || !H) return; cv.width = W; cv.height = H; gl.bindTexture(gl.TEXTURE_2D, full); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, W, H, 0, gl.RGBA, gl.UNSIGNED_BYTE, null); gl.bindFramebuffer(gl.FRAMEBUFFER, marc); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, full, 0); demana() }
+    const aPunt = () => { if (veu && !calma.matches) for (const d of [0, 1, -1]) { const v = video(mod(c + d)); if (v) v.preload = "auto" } }
+    const ves = (x) => {
+      f = x; const i = mod(Math.round(f))
+      if (i !== c) { K[c].classList.remove("si"); R[c].removeAttribute("aria-current"); c = i; K[c].classList.add("si"); R[c].setAttribute("aria-current", "true"); aPunt(); vitrina.dispatchEvent(new Event("centre")) }
+      demana()
+    }
+    const curt = (i) => Math.round(f) + mod(i - Math.round(f) + Math.floor(N / 2)) - Math.floor(N / 2) // el camí més curt fins al projecte i
+    R.forEach((r, i) => r.addEventListener("click", () => { so("tic"); ves(curt(i)) }))
+    // En acabar un gest s'atura en un projecte: si s'ha mogut una mica, ja passa al següent
+    const para = (de, x) => { const d = x - de; ves(Math.abs(d) < .12 ? Math.round(de) : d > 0 ? Math.ceil(x - .12) : Math.floor(x + .12)) }
+    let ma = null, arrossegat = false
+    const viu = () => vitrina.classList.contains("gl")
+    vitrina.addEventListener("dragstart", (e) => e.preventDefault())
+    vitrina.addEventListener("pointerdown", (e) => { arrossegat = false; if (e.button || !e.isPrimary || !viu()) return; ma = { x: e.clientX, f, rastre: [[e.timeStamp, e.clientX]] } })
+    vitrina.addEventListener("pointermove", (e) => {
+      if (!ma) return
+      if (!arrossegat) { if (Math.abs(e.clientX - ma.x) < 5) return; arrossegat = true; vitrina.setPointerCapture(e.pointerId); vitrina.classList.add("agafada") }
+      ma.rastre.push([e.timeStamp, e.clientX]); if (ma.rastre.length > 40) ma.rastre.shift(); ves(ma.f - (e.clientX - ma.x) / (w * .9))
     })
-    const deixa = (e) => {
-      if (!agafa) return
-      const r = agafa.rastre.filter(([t]) => e.timeStamp - t < 90); agafa = null; tira.classList.remove("agafada")
-      if (!arrossegat || calma.matches || r.length < 2 || e.type === "pointercancel") return estat()
-      let x = tira.scrollLeft, v = -(r.at(-1)[1] - r[0][1]) / Math.max(16, e.timeStamp - r[0][0]) * 1000; v = Math.max(-4200, Math.min(4200, v))
-      mou((dt) => { x += v * .36 * (1 - Math.exp(-dt / .36)); v *= Math.exp(-dt / .36); const m = max(); tira.scrollLeft = x; if (x <= 0 || x >= m) return false; return Math.abs(v) > 6 })
-      desti = null
+    const deixa = (e) => { // amb una mica d'embranzida
+      if (!ma) return
+      const r = ma.rastre.filter(([t]) => e.timeStamp - t < 90), de = ma.f; ma = null; vitrina.classList.remove("agafada"); if (!arrossegat) return
+      const v = r.length > 1 && e.type === "pointerup" ? -(r.at(-1)[1] - r[0][1]) / Math.max(16, e.timeStamp - r[0][0]) : 0; para(de, f + Math.max(-1.2, Math.min(1.2, v * .4)))
     }
-    tira.addEventListener("pointerup", deixa); tira.addEventListener("pointercancel", deixa); tira.addEventListener("lostpointercapture", deixa)
-    tira.addEventListener("click", (e) => { if (arrossegat) { arrossegat = false; e.preventDefault(); e.stopPropagation() } }, true) // arrossegar no obre el projecte
-    tira.addEventListener("wheel", atura, { passive: true }); tira.addEventListener("touchstart", atura, { passive: true })
-    tira.addEventListener("scroll", () => { pintaTitols(); if (desti === null) estat() }, { passive: true }); addEventListener("resize", () => { estat(); pintaTitols() }); estat(); pintaTitols()
-  }
+    for (const e of ["pointerup", "pointercancel", "lostpointercapture"]) vitrina.addEventListener(e, deixa)
+    addEventListener("pointerup", () => { if (ma && !arrossegat) ma = null })
+    vitrina.addEventListener("click", (e) => { // el del mig s'obre; un del costat passa al mig
+      if (!viu()) return
+      if (arrossegat) { arrossegat = false; e.preventDefault(); return }
+      const i = E.indexOf(e.target.closest("a")); if (i >= 0 && i !== c && !(e.metaKey || e.ctrlKey || e.shiftKey)) { e.preventDefault(); ves(curt(i)) }
+    })
+    E.forEach((a, i) => a.addEventListener("focus", () => viu() && a.matches(":focus-visible") && ves(curt(i))))
+    let frena, de0 = null; vitrina.addEventListener("wheel", (e) => { if (!viu() || Math.abs(e.deltaX) <= Math.abs(e.deltaY)) return; e.preventDefault(); de0 ??= f; ves(f + Math.max(-.4, Math.min(.4, e.deltaX / 520))); clearTimeout(frena); frena = setTimeout(() => { para(de0, f); de0 = null }, 170) }, { passive: false })
+    for (const L of [E, R]) L.forEach((x) => x.addEventListener("keydown", (e) => { const d = { ArrowLeft: -1, ArrowRight: 1 }[e.key]; if (!d || !viu()) return; e.preventDefault(); ves(Math.round(f) + d); L[c].focus({ preventScroll: true }) }))
+    // El vídeo només es torna a dibuixar quan té un fotograma nou
+    M.forEach((v) => { if (!v.matches("video")) return; const cap = () => { nous.add(v); demana(); v.requestVideoFrameCallback?.(cap) }; v.requestVideoFrameCallback ? v.requestVideoFrameCallback(cap) : v.addEventListener("timeupdate", cap) })
+    cv.addEventListener("webglcontextlost", plega)
+    vitrina.classList.add("gl"); vitrina.dispatchEvent(new Event("centre"))
+    if ("IntersectionObserver" in window) { const o = new IntersectionObserver(([x]) => { if (x.isIntersecting) { o.disconnect(); veu = true; imatges(); aPunt() } }, { rootMargin: "700px" }); o.observe(vitrina) } else { veu = true; imatges() }
+    new MutationObserver(demana).observe(arrel, { attributeFilter: ["data-tema"] }); calma.addEventListener("change", demana)
+    if ("ResizeObserver" in window) new ResizeObserver(mida).observe(vitrina); else addEventListener("resize", mida)
+    mida()
+  } catch { vitrina.classList.remove("gl"); vitrina.querySelector("canvas")?.remove() }
 
   // Peu: hora de Vic i targeta amb l'horari. Quan canvia el minut, només es mouen les xifres que canvien
   $("[data-horari]").forEach((d) => {
