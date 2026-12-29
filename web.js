@@ -187,7 +187,7 @@
     if (gest) { const t = performance.now(); engega().then(() => { if (performance.now() - t < 500) toca(n, x) }).catch(() => {}) }
   }
   for (const e of ["pointerdown", "pointerup", "touchend", "click", "keydown"]) addEventListener(e, () => { gest = true; if (!mut && !sona()) engega().catch(() => {}) }, { capture: true, passive: true })
-  if (!mut) engega().catch(() => {})
+  if (!mut) { const prepara = () => setTimeout(() => (window.requestIdleCallback || setTimeout)(() => { if (!mut && !ctx) engega().catch(() => {}) }), 2500); document.readyState === "complete" ? prepara() : addEventListener("load", prepara, { once: true }) } // un cop oberta la web, perquè no la freni; si hi ha un gest abans, s'engega llavors
   pintaSo()
   botoSo?.addEventListener("click", () => {
     if (!mut) so("tanca"); mut = !mut; if (!mut) so("obre"); pintaSo(); try { localStorage.setItem("so-2", mut ? "no" : "si") } catch {}
@@ -654,7 +654,10 @@ c*=1.-.3*sin(3.14159*clamp(q,0.,1.))*exp(-pow((s-.06)/.17,2.));o=vec4(clamp(c,0.
     // el camí, en punts cada tres unitats: posició i direcció
     const cami = (c) => {
       c.llarg = c.trac.getTotalLength(); const m = c.m = Math.floor(c.llarg / PAS); c.X = new Float32Array(m + 1); c.Y = new Float32Array(m + 1); c.U = new Float32Array(m + 1); c.V = new Float32Array(m + 1)
-      for (let i = 0; i <= m; i++) { const q = c.trac.getPointAtLength(i * PAS); c.X[i] = q.x; c.Y[i] = q.y }
+      // demanar cada punt al navegador és lent: se'n demana un de cada sis i els del mig surten d'una corba que passa per tots
+      const N = 6, n = Math.ceil(m / N), Q = Array.from({ length: n + 3 }, (_, j) => c.trac.getPointAtLength(Math.max(0, j - 1) * N * PAS)); Q[0] = { x: 2 * Q[1].x - Q[2].x, y: 2 * Q[1].y - Q[2].y }
+      const corba = (a, b, d, e, t) => b + .5 * t * (d - a + t * (2 * a - 5 * b + 4 * d - e + t * (3 * (b - d) + e - a)))
+      for (let i = 0; i <= m; i++) { const j = Math.min(n - 1, Math.floor(i / N)), t = i / N - j; if (j >= n - 2) { const q = c.trac.getPointAtLength(i * PAS); c.X[i] = q.x; c.Y[i] = q.y } else { const [a, b, d, e] = [Q[j], Q[j + 1], Q[j + 2], Q[j + 3]]; c.X[i] = corba(a.x, b.x, d.x, e.x, t); c.Y[i] = corba(a.y, b.y, d.y, e.y, t) } }
       for (let i = 0; i <= m; i++) { const a = Math.max(0, i - 1), z = Math.min(m, i + 1), x = c.X[z] - c.X[a], y = c.Y[z] - c.Y[a], h = Math.hypot(x, y) || 1; c.U[i] = x / h; c.V[i] = y / h }
       if (!c.codi) return
       // on el llaç es creua amb ell mateix, el tros de sobre tapa el de sota
@@ -820,7 +823,7 @@ c*=1.-.3*sin(3.14159*clamp(q,0.,1.))*exp(-pow((s-.06)/.17,2.));o=vec4(clamp(c,0.
   const videos = document.querySelectorAll("[data-video]")
   if (videos.length && "IntersectionObserver" in window) {
     const veu = new Set(), posa = (v) => { if (veu.has(v) && !calma.matches && !v.closest(".vitrina.gl li:not(.si)")) v.play().catch((e) => { if (e.name !== "AbortError") v.poster = v.dataset.video }); else v.pause() }
-    videos.forEach((v) => { v.dataset.video = v.poster; if (!calma.matches && !v.closest("[data-vitrina]")) v.removeAttribute("poster") }) // comença des de la finestra buida, sense parpelleig
+    videos.forEach((v) => { v.dataset.video ||= v.poster; if (v.dataset.petit && innerWidth < 641) v.src = v.dataset.petit; if (!calma.matches && !v.closest("[data-vitrina]")) v.removeAttribute("poster") }) // comença des de la finestra buida, sense parpelleig
     const miraV = new IntersectionObserver((l) => l.forEach((x) => { const v = x.target; x.intersectionRatio >= .3 ? veu.add(v) : veu.delete(v); if (!x.isIntersecting && v.currentTime) { v.pause(); v.currentTime = 0 } posa(v) }), { threshold: [0, .3] })
     const aprop = new IntersectionObserver((l) => l.forEach((x) => { if (x.isIntersecting && !calma.matches) { x.target.preload = "auto"; aprop.unobserve(x.target) } }), { rootMargin: "600px" })
     videos.forEach((v) => { if (!v.closest("[data-vitrina]")) aprop.observe(v); miraV.observe(v) }); document.querySelector("[data-vitrina]")?.addEventListener("centre", () => videos.forEach(posa)); /* de la filera, només es mou el del mig */ calma.addEventListener("change", () => videos.forEach((v) => { if (calma.matches) { v.poster = v.dataset.video; v.load() } posa(v) }))
@@ -838,6 +841,7 @@ c*=1.-.3*sin(3.14159*clamp(q,0.,1.))*exp(-pow((s-.06)/.17,2.));o=vec4(clamp(c,0.
   // Projectes: una filera que es corba a les vores, com darrere d'un vidre. El llenç dibuixa les targetes (WebGL) i els enllaços hi van a sobre, transparents, perquè es puguin clicar i recórrer amb el teclat.
   // Es passen amb les ratlles, arrossegant, amb dos dits o amb les fletxes, i fan la volta sencera. Si el navegador no pot, es queda la filera senzilla del CSS
   const vitrina = document.querySelector("[data-vitrina]")
+  const portades = () => $("[data-video]", vitrina).forEach((v) => { if (v.dataset.video) v.poster = v.dataset.video }) // per a la filera senzilla
   if (vitrina) try {
     const K = $("li", vitrina), N = K.length, E = K.map((k) => k.querySelector("a")), M = E.map((a) => a.firstElementChild), video = (i) => M[i].matches("video") ? M[i] : null, R = $(".ratlles button"), B = R.map((r) => r.querySelector("b"))
     const mod = (x, n = N) => ((x % n) + n) % n, cv = document.createElement("canvas"), gl = cv.getContext("webgl2", { premultipliedAlpha: true, antialias: false })
@@ -866,9 +870,13 @@ c*=1.-.3*sin(3.14159*clamp(q,0.,1.))*exp(-pow((s-.06)/.17,2.));o=vec4(clamp(c,0.
     const textura = (mip) => { const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([232, 232, 234, 255])); for (const x of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, x, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, mip ? gl.LINEAR_MIPMAP_LINEAR : gl.LINEAR); if (mip) gl.generateMipmap(gl.TEXTURE_2D); return t }
     const X = K.map(() => textura(true)), full = textura(false), marc = gl.createFramebuffer(); gl.bindVertexArray(gl.createVertexArray())
     const puja = (i, x) => { gl.bindTexture(gl.TEXTURE_2D, X[i]); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, x); gl.generateMipmap(gl.TEXTURE_2D) }
-    const plega = () => { vitrina.classList.remove("gl"); cv.remove(); E.forEach((a) => a.removeAttribute("style")); vitrina.dispatchEvent(new Event("centre")) } // torna a la filera senzilla
+    const plega = () => { portades(); vitrina.classList.remove("gl"); cv.remove(); E.forEach((a) => a.removeAttribute("style")); vitrina.dispatchEvent(new Event("centre")) } // torna a la filera senzilla
     // La imatge de cada projecte, una mica més petita: amb la mida sencera de totes, un mòbil anava just de memòria
-    const imatges = () => M.forEach((m, i) => { const im = new Image(); im.onload = () => { if (video(i)?.currentTime) return; const t = document.createElement("canvas"); t.width = 1200; t.height = 800; const x = t.getContext("2d"); x.imageSmoothingQuality = "high"; x.drawImage(im, 0, 0, 1200, 800); try { puja(i, t); demana() } catch { plega() } }; im.src = video(i) ? m.dataset.video || m.poster : m.src })
+    const imatge = (m, i) => { const im = new Image(); im.onload = () => { if (video(i)?.currentTime) return; const t = document.createElement("canvas"); t.width = 1200; t.height = 800; const x = t.getContext("2d"); x.imageSmoothingQuality = "high"; x.drawImage(im, 0, 0, 1200, 800); try { puja(i, t); demana() } catch { plega() } }; im.src = video(i) ? m.dataset.video : m.src }
+    const imatges = () => { // primer, les que es veuen; la resta, quan la pàgina ja està carregada
+      const lluny = (i) => Math.abs(mod(i - c + N / 2) - N / 2) > 1.5, resta = () => M.forEach((m, i) => lluny(i) && imatge(m, i))
+      M.forEach((m, i) => lluny(i) || imatge(m, i)); document.readyState === "complete" ? resta() : addEventListener("load", resta, { once: true })
+    }
 
     let W = 0, H = 0, k = 1, w = 0, p = 0, f = 0, c = 0, raf = 0, u = 0, veu = false // p, on és; f, on va; c, el projecte del mig
     const S = .76, nous = new Set()
@@ -893,7 +901,12 @@ c*=1.-.3*sin(3.14159*clamp(q,0.,1.))*exp(-pow((s-.06)/.17,2.));o=vec4(clamp(c,0.
     }
     const demana = () => { if (!raf) { if (p === f) u = performance.now(); raf = requestAnimationFrame(volta) } }
     const mida = () => { k = Math.min(2, devicePixelRatio || 1); w = E[0].offsetWidth; W = Math.round(cv.clientWidth * k); H = Math.round(cv.clientHeight * k); if (!W || !H) return; cv.width = W; cv.height = H; gl.bindTexture(gl.TEXTURE_2D, full); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, W, H, 0, gl.RGBA, gl.UNSIGNED_BYTE, null); gl.bindFramebuffer(gl.FRAMEBUFFER, marc); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, full, 0); demana() }
-    const aPunt = () => { if (veu && !calma.matches) for (const d of [0, 1, -1]) { const v = video(mod(c + d)); if (v) v.preload = "auto" } }
+    // Primer es baixa el vídeo del mig; quan ja pot anar, el començament dels dos del costat. La resta, quan s'hi arriba
+    const aPunt = () => {
+      const v = veu && !calma.matches && video(c); if (!v) return
+      const veins = () => { for (const d of [1, -1]) { const x = video(mod(c + d)); if (x?.preload === "none") x.preload = "metadata" } }
+      v.preload = "auto"; v.readyState > 2 ? veins() : v.addEventListener("canplay", veins, { once: true })
+    }
     const ves = (x) => {
       f = x; const i = mod(Math.round(f))
       if (i !== c) { K[c].classList.remove("si"); R[c].removeAttribute("aria-current"); c = i; K[c].classList.add("si"); R[c].setAttribute("aria-current", "true"); aPunt(); vitrina.dispatchEvent(new Event("centre")) }
@@ -931,11 +944,11 @@ c*=1.-.3*sin(3.14159*clamp(q,0.,1.))*exp(-pow((s-.06)/.17,2.));o=vec4(clamp(c,0.
     M.forEach((v) => { if (!v.matches("video")) return; const cap = () => { nous.add(v); demana(); v.requestVideoFrameCallback?.(cap) }; v.requestVideoFrameCallback ? v.requestVideoFrameCallback(cap) : v.addEventListener("timeupdate", cap) })
     cv.addEventListener("webglcontextlost", plega)
     vitrina.classList.add("gl"); vitrina.dispatchEvent(new Event("centre"))
-    if ("IntersectionObserver" in window) { const o = new IntersectionObserver(([x]) => { if (x.isIntersecting) { o.disconnect(); veu = true; imatges(); aPunt() } }, { rootMargin: "700px" }); o.observe(vitrina) } else { veu = true; imatges() }
+    if ("IntersectionObserver" in window) { const o = new IntersectionObserver(([x]) => { if (x.isIntersecting) { o.disconnect(); imatges() } }, { rootMargin: "400px" }), q = new IntersectionObserver(([x]) => { if (x.isIntersecting) { q.disconnect(); veu = true; aPunt() } }, { rootMargin: "60px" }); o.observe(vitrina); q.observe(vitrina) } else { veu = true; imatges() }
     new MutationObserver(demana).observe(arrel, { attributeFilter: ["data-tema"] }); calma.addEventListener("change", demana)
     if ("ResizeObserver" in window) new ResizeObserver(mida).observe(vitrina); else addEventListener("resize", mida)
     mida()
-  } catch { vitrina.classList.remove("gl"); vitrina.querySelector("canvas")?.remove() }
+  } catch { portades(); vitrina.classList.remove("gl"); vitrina.querySelector("canvas")?.remove() }
 
   // Peu: hora de Vic i targeta amb l'horari. Quan canvia el minut, només es mouen les xifres que canvien
   $("[data-horari]").forEach((d) => {
