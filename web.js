@@ -344,19 +344,24 @@ c*=1.-.3*sin(3.14159*clamp(q,0.,1.))*exp(-pow((s-.06)/.17,2.));o=vec4(clamp(c,0.
       if (pell) { if (llenc.width !== w) llenc.width = llenc.height = w; if (doblega.pinta(llenc, pell, { g, d, b: [f[0] * Q, f[1] * Q], q, ll, fase })) b.classList.add("viu"); else { pell = null; b.classList.remove("viu") } }
       raf = requestAnimationFrame(anima)
     }
+    // Es poden deixar on es vulgui de la pàgina, sense límit (en Pol, 29-12-2026): només es vigila que no se'n perdi cap fora de la pantalla o més avall del final
+    const dinsPagina = () => { const r = b.getBoundingClientRect(), p = document.body.getBoundingClientRect(), mx = r.left + r.width / 2, my = r.top + r.height / 2, dins = (v, a, z) => Math.max(a, Math.min(z, v)); x += dins(mx, 24, document.documentElement.clientWidth - 24) - mx; y += dins(my, p.top + r.height / 2, p.bottom - r.height / 2) - my; posa() }
+    const segueix = () => { if (ma) { x = ma.x - ma.dx; y = ma.y - ma.dy + scrollY - ma.sy; dinsPagina() } }
+    // a prop de la vora de dalt o de baix, la pàgina avança sola, més de pressa com més a la vora
+    const vora = (t) => { if (!ma) return; const h = innerHeight, Z = Math.min(110, h * .16), dt = Math.min(.05, (t - (ma.t || t)) / 1000), k = ma.y > h - Z ? (ma.y - h + Z) / Z : ma.y < Z ? (ma.y - Z) / Z : 0; ma.t = t; if (k && ma.lluny) { const max = document.body.offsetHeight - h, s = Math.max(0, Math.min(max, scrollY + Math.max(-1, Math.min(1, k)) * Math.abs(k) ** .6 * 1150 * dt)); if (Math.abs(s - scrollY) >= .5) { scrollTo({ top: s, behavior: "instant" }); segueix() } } requestAnimationFrame(vora) }
+    addEventListener("scroll", segueix, { passive: true }); addEventListener("resize", () => { if (!ma && (x || y)) { dinsPagina(); px = x; py = y } })
     new IntersectionObserver((e) => { if (e.at(-1).isIntersecting) prepara() }, { rootMargin: "300px" }).observe(b)
     b.addEventListener("pointerdown", (e) => {
       if (e.button || ma) return; e.preventDefault(); prepara(); const r = b.getBoundingClientRect(); g = [((e.clientX - r.left) / r.width * 2 - 1) * .91, (1 - (e.clientY - r.top) / r.height * 2) * .91]
       // es desenganxa des del costat per on s'agafa
       if (q < .05) { const m = [g[0] + .3, g[1] + .12], n = Math.hypot(...m) || 1; d = [m[0] / n, m[1] / n] }
-      ma = { id: e.pointerId, dx: e.clientX - x, dy: e.clientY - y, sy: scrollY }; b.setPointerCapture(e.pointerId); b.classList.add("agafat", "mogut"); px = x; py = y; if (!calma.matches) raf ||= requestAnimationFrame(anima)
+      ma = { id: e.pointerId, x: e.clientX, y: e.clientY, y0: e.clientY, dx: e.clientX - x, dy: e.clientY - y, sy: scrollY }; b.setPointerCapture(e.pointerId); b.classList.add("agafat", "mogut"); px = x; py = y; requestAnimationFrame(vora); if (!calma.matches) raf ||= requestAnimationFrame(anima)
     })
-    b.addEventListener("pointermove", (e) => { if (e.pointerId !== ma?.id) return; x = e.clientX - ma.dx; y = e.clientY - ma.dy + scrollY - ma.sy; posa() })
+    b.addEventListener("pointermove", (e) => { if (e.pointerId !== ma?.id) return; ma.x = e.clientX; ma.y = e.clientY; ma.lluny ||= Math.abs(ma.y - ma.y0) > 12; segueix() })
     const deixa = (e) => {
       if (e.pointerId !== ma?.id) return
       ma = null; b.classList.remove("agafat")
-      const o = b.parentElement.getBoundingClientRect(), r = b.getBoundingClientRect(), mx = r.left + r.width / 2, my = r.top + r.height / 2, dins = (v, a, z) => Math.max(a, Math.min(z, v))
-      x += dins(mx, Math.max(o.left - 110, r.width / 2), Math.min(o.right + 110, document.documentElement.clientWidth - r.width / 2)) - mx; y += dins(my, o.top - 40, o.bottom + 40) - my; posa(); px = x; py = y; so("tic")
+      dinsPagina(); px = x; py = y; so("tic")
     }
     for (const n of ["pointerup", "pointercancel", "lostpointercapture"]) b.addEventListener(n, deixa)
   })
