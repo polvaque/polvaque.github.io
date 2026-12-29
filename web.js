@@ -121,6 +121,18 @@
     for (let n = 0; n < L; n++) d[n] = vol * Math.tanh(1.5 * d[n] / pic) / Math.tanh(1.5) * Math.min(1, (L - n) / 480) // el volum queda igual cada vegada
     peca(d, sr)
   }
+  // tanca un so calculat: volum igual cada vegada i final suau
+  const surt = (d, sr, vol) => { let pic = 0; for (const x of d) pic = Math.max(pic, Math.abs(x)); for (let n = 0; n < d.length; n++) d[n] = vol * Math.tanh(1.4 * d[n] / pic) / Math.tanh(1.4) * Math.min(1, (d.length - n) / 480); peca(d, sr) }
+  const banda = (x, f, q, sr) => { const w = 2 * Math.PI * f / sr, al = Math.sin(w) / 2 / q, a0 = 1 + al, b = al / a0, a1 = -2 * Math.cos(w) / a0, a2 = (1 - al) / a0, y = new Float32Array(x.length); for (let n = 0; n < x.length; n++) y[n] = b * (x[n] - (x[n - 2] || 0)) - a1 * (y[n - 1] || 0) - a2 * (y[n - 2] || 0); return y }
+  // Un sticker de paper: en agafar-lo, l'adhesiu es desenganxa a batzegades; en deixar-lo, un cop tou de paper i el dit que l'allisa (en Pol, 29-12-2026)
+  const fregat = (d, sr, de, fins, tocs, fons, puja) => { const x = new Float32Array(d.length), forma = (t) => { const p = (t - de) / (fins - de); return p <= 0 || p >= 1 ? 0 : p < puja ? p / puja : ((1 - p) / (1 - puja)) ** 1.4 }
+    for (let n = Math.round(de * sr); n < fins * sr; n++) x[n] += rnd(-1, 1) * fons * forma(n / sr)
+    for (let t = de; t < fins; t += rnd(...tocs)) { const n0 = Math.round(t * sr), v = forma(t) * rnd(.25, 1) ** 1.6, k = rnd(.0003, .0009) * sr; for (let n = 0; n < 200 && n0 + n < x.length; n++) x[n0 + n] += v * rnd(-1, 1) * Math.exp(-n / k) }
+    for (const [f, q, g] of [[1500, 1, .5], [2900, 1.1, 1], [4700, 1.2, .8], [7600, 1.2, .35]]) { const y = banda(x, f * rnd(.93, 1.07), q, sr); for (let n = 0; n < d.length; n++) d[n] += y[n] * g } }
+  const desenganxa = () => { const sr = 48000, d = new Float32Array(Math.round(.24 * sr)); fregat(d, sr, 0, rnd(.17, .21), [.0018, .0075], .1, .55); surt(d, sr, .2) }
+  const enganxa = () => { const sr = 48000, d = new Float32Array(Math.round(.26 * sr)), x = new Float32Array(d.length); for (let n = 0; n < 2400; n++) x[n] = rnd(-1, 1) * Math.exp(-n / (.009 * sr)) * Math.min(1, n / 30)
+    for (const [f, q, g] of [[210, .9, 2.6], [520, .8, 1.7], [1250, .8, .7], [2600, 1, .3]]) { const y = banda(x, f * rnd(.94, 1.06), q, sr); for (let n = 0; n < d.length; n++) d[n] += y[n] * g }
+    const s = new Float32Array(d.length); fregat(s, sr, .045, .22, [.004, .014], .16, .3); for (let n = 0; n < d.length; n++) d[n] += s[n] * .42; surt(d, sr, .25) }
   const SONS = {
     tic: () => { const f = 1450 * (.97 + Math.random() * .06); to(f, f * .93, .022, .04) },
     fosc: () => to(784, 392, .17, .1), clar: () => to(392, 784, .17, .1),
@@ -128,6 +140,8 @@
     // La tecla del final: en passar-hi baixa, en clicar baixa i torna a pujar, i en sortir-ne puja
     tecla: () => teclat(baixa(), .32), fons: () => teclat([...baixa(), ...puja(.075, .36)], .6), solta: () => teclat(puja(), .17),
     fletxa: () => to(460, 690, .06, .07, "triangle"),
+    desenganxa: () => desenganxa(), enganxa: () => enganxa(),
+    escriu: () => teclat(baixa(), .11), // el mateix teclat que la tecla del final, molt més fluix
   }
   // El so de cada paraula de la presentació, i un de sol per a totes les icones d'IA (en Pol, 28-12-2026; les altres versions són a propostes/sons): només en passar-hi el ratolí. Els temps van amb el gest de cada dibuix (GESTOS)
   const MOTS = {
@@ -182,7 +196,7 @@
   let sota = null
   document.addEventListener("pointerover", (e) => {
     const el = e.pointerType === "mouse" ? e.target.closest?.(".xarxes a,.toggle>a,.toggle>button,.targ:not(.obert),.app-d,.serveis li,.dalt,.tanca,.boto,.enllac") : null
-    if (el && el !== sota) so("tic"); sota = el
+    if (el && el !== sota && !el.closest(".targ")) so("tic"); sota = el /* les targetes de la cartera no sonen: en Pol, 29-12-2026 */
   })
 
   // Tema clar i fosc
@@ -240,11 +254,69 @@
     if (quiet || calma.matches || !("IntersectionObserver" in window)) return fet()
     const o = new IntersectionObserver((l) => { if (l.some((x) => x.isIntersecting)) { o.disconnect(); setTimeout(fes, 380) } }, { threshold: Math.min(part, innerHeight * .5 / Math.max(1, el.offsetHeight)) }); o.observe(el)
   }
+  // La foto, feta de lletres: el to de cada casella tria la lletra, amb la trama de Bayer (això és el «dither»), i a sota n'hi ha una mica de color perquè es reconegui la cara.
+  // En blanc i negre, i en passar-hi el ratolí (o tocant-la amb el dit) agafa color (en Pol, 29-12-2026). En entrar es va resolent, i les lletres de prop del ratolí es barregen i tornen a lloc. Les dades, d'eines/ascii.mjs
+  $("[data-ascii]").forEach((c) => {
+    const N = 64, F = 40, L = " .:-=+*#%@", A = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/", x = c.getContext("2d")
+    const B = (a, b) => { let v = 0; for (let k = 0, m = 2; k < 3; k++, m--) { const i = a >> k & 1, j = b >> k & 1; v |= (i ^ j) << 2 * m + 1 | j << 2 * m } return (v + .5) / 64 }
+    const C = Array.from({ length: N * F }, (_, i) => { const [a, b, d] = c.dataset.ascii.slice(i * 3, i * 3 + 3).split("").map((k) => A.indexOf(k)), v = a / 63, n = b << 6 | d; return { v, n: Math.max(0, Math.min(9, Math.round(v * 9 + B(i % N % 8, (i / N | 0) % 8) - .5))), rgb: [n >> 8, n >> 4 & 15, n & 15].map((k) => k * 17), gris: 62 + v * 193, fi: 0 } })
+    let raf = 0, color = 0, vol = 0, abans = 0 // color: de 0 (blanc i negre) a 1; vol: cap on va
+    const pinta = (t) => {
+      const w = c.width / N, h = c.height / F; let queden = 0; color += Math.sign(vol - color) * Math.min(Math.abs(vol - color), calma.matches ? 1 : Math.min(50, t - (abans || t)) / 320); abans = t; const m = color * color * (3 - 2 * color); x.globalAlpha = 1; x.fillStyle = "#17181b"; x.fillRect(0, 0, c.width, c.height)
+      x.font = `${h * 1.1}px "JetBrains Mono",monospace`; x.textAlign = "center"; x.textBaseline = "middle"
+      C.forEach((q, i) => {
+        const X = i % N, Y = i / N | 0, a = Math.round(X * w), b = Math.round(Y * h), boig = q.fi > t, s = boig ? (Math.imul(i + 7, 2654435761) ^ Math.imul(t / 65 | 0, 1597334677)) >>> 8 : 0, n = boig ? 1 + s % 9 : q.n; queden += boig
+        x.fillStyle = `rgb(${q.rgb.map((k) => q.gris + (k - q.gris) * m | 0).join(" ")})`; x.globalAlpha = Math.round(q.v * 6) / 6 * .46; x.fillRect(a, b, Math.round((X + 1) * w) - a, Math.round((Y + 1) * h) - b)
+        if (n) { x.globalAlpha = Math.min(1, .4 + q.v * .8); x.fillText(L[n], (X + .5) * w, (Y + .54) * h) }
+      })
+      raf = queden || color !== vol ? requestAnimationFrame(pinta) : abans = 0
+    }
+    const mou = () => { raf ||= requestAnimationFrame(pinta) }, mida = () => { const w = Math.round(c.clientWidth * Math.min(3, devicePixelRatio || 1)); if (w && c.width !== w) { c.width = c.height = w; if (raf) cancelAnimationFrame(raf); pinta(performance.now()) } }
+    const barreja = (e, r) => { const q = c.getBoundingClientRect(), t = performance.now(), p = q.width / N, k = q.height / F, X = e.clientX - q.left, Y = e.clientY - q.top; C.forEach((o, i) => { const d = Math.hypot((i % N + .5) * p - X, ((i / N | 0) + .5) * k - Y); if (d < r) o.fi = Math.max(o.fi, t + (1 - d / r) * 420 * Math.random()) }); mou() }
+    enVeure(c, () => { const t = performance.now(); C.forEach((o, i) => { o.fi = t + 120 + (i / N | 0) * 13 + Math.random() * 520 }); mou() }, () => { C.forEach((o) => { o.fi = 0 }) }, .3)
+    const foto = c.parentElement, posa = (k) => { vol = k; mou() }
+    foto.addEventListener("pointerenter", (e) => e.pointerType === "mouse" && posa(1)); foto.addEventListener("pointerleave", (e) => e.pointerType === "mouse" && posa(0))
+    foto.addEventListener("click", (e) => { if (e.pointerType !== "mouse") { posa(+!vol); if (!calma.matches) barreja(e, 70) } }) // amb el dit: un toc hi posa el color i un altre el treu
+    if (!calma.matches) { if (!quiet) C.forEach((o) => { o.fi = performance.now() + 3000 }); foto.addEventListener("pointermove", (e) => e.pointerType === "mouse" && barreja(e, 24)) }
+    mida(); new ResizeObserver(mida).observe(c); document.fonts?.load('10px "JetBrains Mono"').then(() => { mou() }, () => {})
+  })
+
+  // Experiència: a l'última línia s'hi pot escriure. El camp és transparent; el que es veu, amb colors i números de línia, és el mirall. No es desa ni s'envia res
+  $("[data-escriu]").forEach((z) => {
+    const camp = z.querySelector("textarea"), mirall = z.querySelector(".mirall"), buit = mirall.innerHTML, primera = +mirall.querySelector("i").textContent, E = z.closest(".editor"), compta = E.querySelector("[data-compta]"), LINIES = 6
+    const CLAU = new Set("const let var function return if else for while new class import export from async await true false null undefined".split(" ")), PECES = /(\/\/.*)|("[^"]*"?|`[^`]*`?)|([\p{L}_$][\p{L}\p{M}\d_$]*)|(\d+(?:[.,]\d+)?)|([=+\-*<>!&|?:/%]+)|([()[\]{}]+)/gu
+    const linia = (text, n) => {
+      const l = document.createElement("div"), i = document.createElement("i"), d = document.createElement("div"); l.className = "ln"; i.textContent = n; let fi = 0
+      for (const m of text.matchAll(PECES)) { const k = m[1] ? "sg" : m[2] ? "tx" : m[3] ? (CLAU.has(m[3]) ? "pc" : "") : m[4] ? "da" : m[5] ? "op" : "cl"; d.append(text.slice(fi, m.index)); if (k) { const s = document.createElement("span"); s.className = "e-" + k; s.textContent = m[0]; d.append(s) } else d.append(m[0]); fi = m.index + m[0].length }
+      d.append(text.slice(fi)); l.append(i, d); return l
+    }
+    const ara = () => { const n = camp.value.slice(0, camp.selectionEnd).split("\n").length - 1; [...mirall.children].forEach((l, i) => l.classList.toggle("ara", i === n)) }
+    const pinta = () => {
+      const v = camp.value, n = v.length, max = camp.maxLength
+      if (v) { mirall.replaceChildren(...v.split("\n").map((t, i) => linia(t, primera + i))); ara() } else mirall.innerHTML = buit
+      compta.textContent = `${n}/${max}`; compta.classList.toggle("hi", n > 0 || document.activeElement === camp); compta.classList.toggle("ple", n >= max)
+    }
+    camp.addEventListener("input", (e) => {
+      const L = camp.value.split("\n"); if (L.length > LINIES) { const on = camp.selectionEnd; camp.value = L.slice(0, LINIES).join("\n"); camp.setSelectionRange(on, on) }
+      pinta(); so("escriu")
+    })
+    for (const n of ["focus", "blur"]) camp.addEventListener(n, pinta); document.addEventListener("selectionchange", () => { if (document.activeElement === camp && camp.value) ara() })
+    camp.addEventListener("keydown", (e) => { if (e.key === "Escape") camp.blur() })
+    // amb el ratolí, com en un editor de debò: clicant a qualsevol lloc del codi el cursor va al final. Amb el dit, només tocant la línia
+    E.querySelector(".linies").addEventListener("click", (e) => { if (e.pointerType === "mouse" && e.target !== camp && !String(getSelection())) camp.focus({ preventScroll: true }) })
+    pinta()
+  })
+
   // Què ofereixo: les targetes surten de la cartera en arribar-hi; després, la que es toca s'obre i tapa les altres
   $("[data-cartera]").forEach((k) => {
     const T = [...k.querySelectorAll(".targ")], obre = (s) => T.forEach((c, i) => { c.classList.toggle("obert", i === s); c.style.setProperty("--baixa", +(i > s)); c.querySelector("button").setAttribute("aria-expanded", i === s) })
     k.classList.add("tancada"); enVeure(k, () => setTimeout(() => { k.classList.add("surt"); k.classList.remove("tancada"); setTimeout(() => k.classList.remove("surt"), 1300) }, 300), () => k.classList.remove("tancada"), .3)
-    T.forEach((c, i) => c.addEventListener("click", () => { if (c.classList.contains("obert") || String(getSelection())) return; so("tic"); obre(i) }))
+    T.forEach((c, i) => c.addEventListener("click", () => { if (String(getSelection())) return; obre(i) }))
+    // la llum corre pel metall en baixar la pàgina i, una mica, amb el ratolí
+    if (calma.matches) return
+    let espera = 0, ratoli = 0; const llum = () => { espera = 0; const r = k.getBoundingClientRect(); if (r.bottom > -80 && r.top < innerHeight + 80) k.style.setProperty("--brill", `${(((r.top + r.height / 2) / innerHeight - .5) * -46 + ratoli * 13).toFixed(1)}%`) }, demana = () => { espera ||= requestAnimationFrame(llum) }
+    addEventListener("scroll", demana, { passive: true }); addEventListener("resize", demana); demana()
+    k.addEventListener("pointermove", (e) => { if (e.pointerType !== "mouse") return; const r = k.getBoundingClientRect(); ratoli = (e.clientX - r.left) / r.width * 2 - 1; demana() }); k.addEventListener("pointerleave", () => { ratoli = 0; demana() })
   })
 
   // Experiència: la llum del vidre es mou a poc a poc en baixar la pàgina i, molt poc, amb el ratolí
@@ -355,13 +427,13 @@ c*=1.-.3*sin(3.14159*clamp(q,0.,1.))*exp(-pow((s-.06)/.17,2.));o=vec4(clamp(c,0.
       if (e.button || ma) return; e.preventDefault(); prepara(); const r = b.getBoundingClientRect(); g = [((e.clientX - r.left) / r.width * 2 - 1) * .91, (1 - (e.clientY - r.top) / r.height * 2) * .91]
       // es desenganxa des del costat per on s'agafa
       if (q < .05) { const m = [g[0] + .3, g[1] + .12], n = Math.hypot(...m) || 1; d = [m[0] / n, m[1] / n] }
-      ma = { id: e.pointerId, x: e.clientX, y: e.clientY, y0: e.clientY, dx: e.clientX - x, dy: e.clientY - y, sy: scrollY }; b.setPointerCapture(e.pointerId); b.classList.add("agafat", "mogut"); px = x; py = y; requestAnimationFrame(vora); if (!calma.matches) raf ||= requestAnimationFrame(anima)
+      ma = { id: e.pointerId, x: e.clientX, y: e.clientY, y0: e.clientY, dx: e.clientX - x, dy: e.clientY - y, sy: scrollY }; b.setPointerCapture(e.pointerId); b.classList.add("agafat", "mogut"); so("desenganxa"); px = x; py = y; requestAnimationFrame(vora); if (!calma.matches) raf ||= requestAnimationFrame(anima)
     })
     b.addEventListener("pointermove", (e) => { if (e.pointerId !== ma?.id) return; ma.x = e.clientX; ma.y = e.clientY; ma.lluny ||= Math.abs(ma.y - ma.y0) > 12; segueix() })
     const deixa = (e) => {
       if (e.pointerId !== ma?.id) return
       ma = null; b.classList.remove("agafat")
-      dinsPagina(); px = x; py = y; so("tic")
+      dinsPagina(); px = x; py = y; so("enganxa")
     }
     for (const n of ["pointerup", "pointercancel", "lostpointercapture"]) b.addEventListener(n, deixa)
   })
