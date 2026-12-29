@@ -254,32 +254,6 @@
     if (quiet || calma.matches || !("IntersectionObserver" in window)) return fet()
     const o = new IntersectionObserver((l) => { if (l.some((x) => x.isIntersecting)) { o.disconnect(); setTimeout(fes, 380) } }, { threshold: Math.min(part, innerHeight * .5 / Math.max(1, el.offsetHeight)) }); o.observe(el)
   }
-  // La foto, feta de lletres: el to de cada casella tria la lletra, amb la trama de Bayer (això és el «dither»), i a sota n'hi ha una mica de color perquè es reconegui la cara.
-  // En blanc i negre, i en passar-hi el ratolí (o tocant-la amb el dit) agafa color (en Pol, 29-12-2026). En entrar es va resolent, i les lletres de prop del ratolí es barregen i tornen a lloc. Les dades, d'eines/ascii.mjs
-  $("[data-ascii]").forEach((c) => {
-    const N = 64, F = 40, L = " .:-=+*#%@", A = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/", x = c.getContext("2d")
-    const B = (a, b) => { let v = 0; for (let k = 0, m = 2; k < 3; k++, m--) { const i = a >> k & 1, j = b >> k & 1; v |= (i ^ j) << 2 * m + 1 | j << 2 * m } return (v + .5) / 64 }
-    const C = Array.from({ length: N * F }, (_, i) => { const [a, b, d] = c.dataset.ascii.slice(i * 3, i * 3 + 3).split("").map((k) => A.indexOf(k)), v = a / 63, n = b << 6 | d; return { v, n: Math.max(0, Math.min(9, Math.round(v * 9 + B(i % N % 8, (i / N | 0) % 8) - .5))), rgb: [n >> 8, n >> 4 & 15, n & 15].map((k) => k * 17), gris: 62 + v * 193, fi: 0 } })
-    let raf = 0, color = 0, vol = 0, abans = 0 // color: de 0 (blanc i negre) a 1; vol: cap on va
-    const pinta = (t) => {
-      const w = c.width / N, h = c.height / F; let queden = 0; color += Math.sign(vol - color) * Math.min(Math.abs(vol - color), calma.matches ? 1 : Math.min(50, t - (abans || t)) / 320); abans = t; const m = color * color * (3 - 2 * color); x.globalAlpha = 1; x.fillStyle = "#17181b"; x.fillRect(0, 0, c.width, c.height)
-      x.font = `${h * 1.1}px "JetBrains Mono",monospace`; x.textAlign = "center"; x.textBaseline = "middle"
-      C.forEach((q, i) => {
-        const X = i % N, Y = i / N | 0, a = Math.round(X * w), b = Math.round(Y * h), boig = q.fi > t, s = boig ? (Math.imul(i + 7, 2654435761) ^ Math.imul(t / 65 | 0, 1597334677)) >>> 8 : 0, n = boig ? 1 + s % 9 : q.n; queden += boig
-        x.fillStyle = `rgb(${q.rgb.map((k) => q.gris + (k - q.gris) * m | 0).join(" ")})`; x.globalAlpha = Math.round(q.v * 6) / 6 * .46; x.fillRect(a, b, Math.round((X + 1) * w) - a, Math.round((Y + 1) * h) - b)
-        if (n) { x.globalAlpha = Math.min(1, .4 + q.v * .8); x.fillText(L[n], (X + .5) * w, (Y + .54) * h) }
-      })
-      raf = queden || color !== vol ? requestAnimationFrame(pinta) : abans = 0
-    }
-    const mou = () => { raf ||= requestAnimationFrame(pinta) }, mida = () => { const w = Math.round(c.clientWidth * Math.min(3, devicePixelRatio || 1)); if (w && c.width !== w) { c.width = c.height = w; if (raf) cancelAnimationFrame(raf); pinta(performance.now()) } }
-    const barreja = (e, r) => { const q = c.getBoundingClientRect(), t = performance.now(), p = q.width / N, k = q.height / F, X = e.clientX - q.left, Y = e.clientY - q.top; C.forEach((o, i) => { const d = Math.hypot((i % N + .5) * p - X, ((i / N | 0) + .5) * k - Y); if (d < r) o.fi = Math.max(o.fi, t + (1 - d / r) * 420 * Math.random()) }); mou() }
-    enVeure(c, () => { const t = performance.now(); C.forEach((o, i) => { o.fi = t + 120 + (i / N | 0) * 13 + Math.random() * 520 }); mou() }, () => { C.forEach((o) => { o.fi = 0 }) }, .3)
-    const foto = c.parentElement, posa = (k) => { vol = k; mou() }
-    foto.addEventListener("pointerenter", (e) => e.pointerType === "mouse" && posa(1)); foto.addEventListener("pointerleave", (e) => e.pointerType === "mouse" && posa(0))
-    foto.addEventListener("click", (e) => { if (e.pointerType !== "mouse") { posa(+!vol); if (!calma.matches) barreja(e, 70) } }) // amb el dit: un toc hi posa el color i un altre el treu
-    if (!calma.matches) { if (!quiet) C.forEach((o) => { o.fi = performance.now() + 3000 }); foto.addEventListener("pointermove", (e) => e.pointerType === "mouse" && barreja(e, 24)) }
-    mida(); new ResizeObserver(mida).observe(c); document.fonts?.load('10px "JetBrains Mono"').then(() => { mou() }, () => {})
-  })
 
   // Experiència: a l'última línia s'hi pot escriure. El camp és transparent; el que es veu, amb colors i números de línia, és el mirall. No es desa ni s'envia res
   $("[data-escriu]").forEach((z) => {

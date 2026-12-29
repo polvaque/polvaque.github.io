@@ -58,8 +58,8 @@ img{display:block;max-width:100%}h1,h2,h3{font-size:inherit;font-weight:500;colo
 
 /* Capçalera */
 .dalt-fila{display:flex;justify-content:space-between;align-items:flex-start}
-/* la foto, feta de lletres (en Pol, 29-12-2026: més gran i en «ascii dither»): la pinta web.js; sense JavaScript es veu la foto. Al mòbil deixa lloc als controls */
-.foto{position:relative;flex:none;overflow:hidden;width:min(192px,calc(100vw - 246px));aspect-ratio:1;border-radius:26px;background:#17181b}.foto img,.foto canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}.js .foto img{opacity:0}
+/* la foto real, sense cap efecte (en Pol, 29-12-2026). Al mòbil deixa lloc als controls */
+.foto{position:relative;flex:none;overflow:hidden;width:min(192px,calc(100vw - 246px));aspect-ratio:1;border-radius:26px;background:#2a211b}.foto img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .controls{display:flex;gap:8px}
 .toggle{position:relative;display:flex;padding:2px;border-radius:99px;background:var(--sup);--w:24px}
 .toggle.idioma{--w:30px}
