@@ -859,7 +859,9 @@ c*=1.-.3*sin(3.14159*clamp(q,0.,1.))*exp(-pow((s-.06)/.17,2.));o=vec4(clamp(c,0.
       `uniform vec2 meitat;uniform float radi,k,ombra;uniform sampler2D im;in vec2 q;out vec4 c;
       float rr(vec2 p,vec2 b,float r){vec2 d=abs(p)-b+r;return length(max(d,0.))+min(max(d.x,d.y),0.)-r;}
       void main(){float d=rr(q,meitat,radi),a=clamp(.5-d,0.,1.),o=ombra*(.2*pow(1.-smoothstep(0.,34.*k,max(0.,rr(q+vec2(0,12.*k),meitat-6.*k,radi))),2.)+.1*(1.-smoothstep(0.,1.6*k,max(0.,d))));
-      c=vec4(texture(im,.5+q/meitat*vec2(.5,-.5)).rgb*a,a+(1.-a)*o);}`)
+      vec2 u=.5+q/meitat*vec2(.5,-.5),x=dFdx(u),y=dFdy(u);
+      vec3 t=(texture(im,u+x*.1+y*.3,-1.5).rgb+texture(im,u-x*.1-y*.3,-1.5).rgb+texture(im,u+x*.3-y*.1,-1.5).rgb+texture(im,u-x*.3+y*.1,-1.5).rgb)/4.;
+      c=vec4(clamp(t+(t-texture(im,u,.6).rgb)*.5,0.,1.)*a,a+(1.-a)*o);}`) // quatre mostres fines i un punt de nitidesa: amb una de sola, el vídeo encongit perdia fins a un 30 % del detall (en Pol, 30-12-2026)
     // Després, el vidre: a prop de cada vora s'estira cap amunt, cap avall i cap enfora, i els colors se separen una mica
     const vidre = prog("void main(){gl_Position=vec4(vec2(gl_VertexID&1,gl_VertexID>>1)*4.-1.,0,1);}",
       `uniform vec2 mida;uniform float zona,forca;uniform sampler2D im;out vec4 c;
@@ -900,7 +902,7 @@ c*=1.-.3*sin(3.14159*clamp(q,0.,1.))*exp(-pow((s-.06)/.17,2.));o=vec4(clamp(c,0.
       pinta(); if (p !== f) demana()
     }
     const demana = () => { if (!raf) { if (p === f) u = performance.now(); raf = requestAnimationFrame(volta) } }
-    const mida = () => { k = Math.min(2, devicePixelRatio || 1); w = E[0].offsetWidth; W = Math.round(cv.clientWidth * k); H = Math.round(cv.clientHeight * k); if (!W || !H) return; cv.width = W; cv.height = H; gl.bindTexture(gl.TEXTURE_2D, full); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, W, H, 0, gl.RGBA, gl.UNSIGNED_BYTE, null); gl.bindFramebuffer(gl.FRAMEBUFFER, marc); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, full, 0); demana() }
+    const mida = () => { k = Math.min(innerWidth < 641 ? 3 : 2, devicePixelRatio || 1); w = E[0].offsetWidth; W = Math.round(cv.clientWidth * k); H = Math.round(cv.clientHeight * k); if (!W || !H) return; cv.width = W; cv.height = H; gl.bindTexture(gl.TEXTURE_2D, full); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, W, H, 0, gl.RGBA, gl.UNSIGNED_BYTE, null); gl.bindFramebuffer(gl.FRAMEBUFFER, marc); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, full, 0); demana() }
     // Primer es baixa el vídeo del mig; quan ja pot anar, el començament dels dos del costat. La resta, quan s'hi arriba
     const aPunt = () => {
       const v = veu && !calma.matches && video(c); if (!v) return
